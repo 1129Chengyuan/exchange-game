@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Start the game. Add --no-open to skip opening a window.
+set -e
+cd "${0:A:h}"; ./build.sh
+exec "$(/usr/libexec/java_home -v 21)/bin/java" -cp build/classes exchange.server.Main "$@"

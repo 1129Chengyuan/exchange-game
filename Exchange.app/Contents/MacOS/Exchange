@@ -1,0 +1,12 @@
+#!/bin/zsh
+# Keep Exchange.app in the game folder: it runs the game that sits beside it.
+cd "${0:A:h}/../../.." || exit 1
+mkdir -p save
+# If the game is already up, this only opens its window. Rebuilding would swap classes under it.
+if ! curl -s -o /dev/null -m 2 http://127.0.0.1:4750/; then
+  if ! ./build.sh > save/start.log 2>&1; then
+    osascript -e 'display alert "Exchange could not start" message "Java 21 is needed. Details are in save/start.log, inside the game folder."'; exit 1
+  fi
+fi
+# Runs on its own, so the app is free to be opened again after its window is closed.
+nohup "$(/usr/libexec/java_home -v 21)/bin/java" -Dexchange.app=true -cp build/classes exchange.server.Main >> save/start.log 2>&1 < /dev/null &!

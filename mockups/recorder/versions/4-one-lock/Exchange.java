@@ -1,0 +1,38 @@
+import java.util.*;
+
+public class Exchange implements Market {
+
+    private final Map<String, List<Order>> bids = new HashMap<>();
+    private int sold = 0;
+
+    public Exchange() {
+        for (String stock : List.of("ACME", "BOLT", "CORE", "DUNE")) {
+            bids.put(stock, new ArrayList<>());
+        }
+    }
+
+    public synchronized void buy(Order order) {
+        bids.get(order.stock()).add(order);
+    }
+
+    public synchronized Trade sell(Order order) {
+        List<Order> waiting = bids.get(order.stock());
+        Order best = null;
+        for (Order bid : waiting) {
+            if (best == null || bid.price() > best.price()) {
+                best = bid;
+            }
+        }
+        if (best == null) return null;
+        waiting.remove(best);
+        if (++sold % 20_000 == 0) {
+            System.out.println("sold " + sold + ", last price " + best.price());
+        }
+        return new Trade(best, order);
+    }
+
+    /** Share the orders out between 4 threads. */
+    public int worker(Order order) {
+        return (int) (order.id() % 4);
+    }
+}

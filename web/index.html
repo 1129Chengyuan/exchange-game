@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="token" content="{{token}}"><meta name="color-scheme" content="dark">
+<title>Exchange</title><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="vendor/codemirror.css"><link rel="stylesheet" href="ide.css"><link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="title">
+<header><canvas id="wall" role="img" aria-label="Exchange"></canvas></header>
+<main>
+  <section id="title" class="screen" aria-label="Main menu">
+    <nav aria-label="Main menu"><button class="item" id="continue"><b>Continue</b></button><button class="item" id="campaign"></button><button class="item" id="tosettings" data-go="settings">Settings</button><button class="item" id="quit">Quit</button></nav>
+    <div class="beside"><p id="where" aria-live="polite"></p><dl id="firm"></dl></div>
+  </section>
+
+  <section id="levels" class="screen" aria-label="Levels"><div id="map"></div><aside id="about" aria-live="polite"></aside></section>
+
+  <section id="code" class="screen" aria-label="Code">
+    <aside class="side">
+      <div class="tabs" role="tablist" id="sidetabs"></div>
+      <div id="sidebody" role="tabpanel" tabindex="0"></div>
+    </aside>
+    <div class="work">
+      <div class="tabs files" id="files" role="tablist" aria-label="Files"></div>
+      <div id="banner" hidden></div>
+      <div class="space" id="desk"><div id="editor"></div><div id="problems" hidden></div></div>
+    </div>
+  </section>
+
+  <section id="market" class="screen" aria-label="Market">
+    <div class="space">
+      <div class="pane" id="plog"><h2>Log <small>everything that happens</small></h2><ol id="log" tabindex="0"></ol></div>
+      <div class="pane" id="pinside"><h2>Inside your code <small>real contents, right now</small></h2><div id="inside" tabindex="0"></div></div>
+      <div class="pane" id="pcon"><h2>Console <small>what your code prints</small></h2><ol id="con" tabindex="0"></ol></div>
+      <div class="graph" id="pgraph"><h2 id="ghead"></h2><canvas id="graph" role="img"></canvas></div>
+    </div>
+    <div id="verdict" hidden></div>
+  </section>
+
+  <section id="floor" class="screen" aria-label="Open for business">
+    <div class="card" id="pchart"><canvas id="fchart" role="img" aria-label="How the day goes"></canvas></div>
+    <aside class="card" id="fside">
+      <div><h2 id="fday"></h2><p id="fwant"></p><p id="fdeal" class="dim"></p><div class="prog"><i id="fbar"></i></div><p id="fgot" class="dim"></p></div>
+      <div><h2>Made today</h2><div id="fnet">$0</div></div>
+      <div id="fwhy"></div><div id="ftables"></div>
+    </aside>
+    <div class="card" id="ppipe"><canvas id="fpipe" role="img" aria-label="Work waiting for your class"></canvas></div>
+  </section>
+
+  <section id="settings" class="screen" aria-label="Settings"></section>
+</main>
+<footer id="bar"></footer>
+<dialog id="dialog"></dialog>
+<dialog id="palette"><input aria-label="Search levels, files, commands, and Java" placeholder="Search levels, files, commands, and Java" autocomplete="off" spellcheck="false"><ul role="listbox"></ul></dialog>
+<div id="toast" role="status"></div>
+<script src="vendor/codemirror.js"></script><script src="vendor/clike.js"></script><script src="vendor/closebrackets.js"></script><script src="vendor/matchbrackets.js"></script><script src="vendor/comment.js"></script>
+<script src="icons.js"></script><script src="ide.js"></script><script src="led.js"></script><script src="sound.js"></script><script src="market.js"></script><script src="book.js"></script><script src="ask.js"></script><script src="views.js"></script><script src="floor.js"></script><script src="panes.js"></script><script src="game.js"></script>
+</body></html>

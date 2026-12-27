@@ -1,0 +1,1459 @@
+= Quick reference
+
+# What methods return
+py: return value, returns, return type, method reference, cheat sheet, api
+say: The methods you'll use most, and what each one gives back. Tap a heading to read about that topic.
+
+= Collections
+
+# Choosing a collection
+py: list, dict, set, deque, heapq, data structure, which collection, big o, complexity
+say: Start from what you need to do often, and pick the collection that does that quickly. Tap one to read about it.
+pick: Keep things in order, read by position | ArrayList | O(1) to read or add at the end
+pick: Look something up by a key | HashMap | O(1)
+pick: Look up by key, and also ask for the smallest, largest, or nearest key | TreeMap | O(log n)
+pick: Look up by key, and loop in the order things were added | LinkedHashMap | O(1)
+pick: Ask whether you've seen something before | HashSet | O(1)
+pick: The same, but always sorted | TreeSet | O(log n)
+pick: Add at one end and take from the other, or from both | ArrayDeque | O(1)
+pick: Always take the smallest or most urgent thing next | PriorityQueue | O(log n)
+pick: A fixed number of numbers, as fast as possible | Arrays | O(1)
+pick: Share a map between threads | ConcurrentHashMap | O(1)
+! Two collections can hold the same objects. A map to find something by its id and a queue to keep its order are often better together than either alone. You then have to update both.
+
+# ArrayList
+py: list, append, [], len, slice, in, index, insert, pop, extend, List, array
+say: The everyday list, and Python's `list`. Declare the variable as `List`, and create an `ArrayList`.
+how: The elements sit next to each other in an array. Reading position 5 goes straight there. When the array is full, Java makes one that's half as big again and copies everything over. That's rare, so adding at the end is O(1) on average. Removing from the front moves every other element one place down.
+draw: array
+cost: Read or replace by position | O(1)
+cost: Add or remove at the end | O(1)
+cost: Add or remove anywhere else | O(n)
+cost: Search with contains or indexOf | O(n)
+setup: List<Integer> a = new ArrayList<>(List.of(3, 1, 2));
+> new ArrayList<Integer>() | [] | A new, empty list. | O(1) | []
+> List.of(3, 1, 2) | [3, 1, 2] | A list with these elements that can never change. | O(n) | [3, 1, 2]
+> new ArrayList<>(a) | a[:] | A copy you can change. | O(n) | [3, 1, 2]
+> a.get(0) | a[0] | The element at a position. | O(1) | 3
+> a.getLast() | a[-1] | The last element. Java has no negative positions. | O(1) | 2
+> a.set(0, 9); | a[0] = 9 | Replaces an element. | O(1) | a: [9, 1, 2]
+> a.add(5); | a.append(5) | Adds at the end. | O(1) | a: [3, 1, 2, 5]
+> a.add(0, 5); | a.insert(0, 5) | Adds at a position and moves the rest up. | O(n) | a: [5, 3, 1, 2]
+> a.addAll(List.of(7, 8)); | a.extend([7, 8]) | Adds every element of another collection. | O(k) for k new ones | a: [3, 1, 2, 7, 8]
+> a.removeLast() | a.pop() | Removes the last element and returns it. | O(1) | 2
+> a.remove(0) | a.pop(0) | Removes the element at a position and returns it. | O(n) | 3
+> a.remove(Integer.valueOf(3)); | a.remove(3) | Removes the first element that equals 3. | O(n) | a: [1, 2]
+> a.removeIf(x -> x < 3); | a = [x for x in a if not x < 3] | Removes every element the test is true for. | O(n) | a: [3]
+> a.size() | len(a) | How many elements there are. | O(1) | 3
+> a.isEmpty() | not a | Whether there are none. | O(1) | false
+> a.contains(1) | 1 in a | Whether some element equals this. | O(n) | true
+> a.indexOf(1) | a.index(1) | The first position, or -1 if it isn't there. | O(n) | 1
+> a.subList(0, 2) | a[0:2] | Part of the list. It's a window on the same list, not a copy. | O(1) | [3, 1]
+> a.sort(null); | a.sort() | Sorts, smallest first. | O(n log n) | a: [1, 2, 3]
+> a.reversed() | a[::-1] | The same list seen backwards, not a copy. | O(1) | [2, 1, 3]
+> a.equals(List.of(3, 1, 2)) | a == [3, 1, 2] | Whether both have equal elements in the same order. | O(n) | true
+> a.clear(); | a.clear() | Removes everything. | O(n) | a: []
+ex: Loop over a list
+  for x in a:
+      print(x)
+  for i, x in enumerate(a):
+      print(i, x)
+---
+  for (int x : a) {
+      System.out.println(x);
+  }
+  for (int i = 0; i < a.size(); i++) {
+      System.out.println(i + " " + a.get(i));
+  }
+.
+! In a list of numbers, `a.remove(1)` removes the element at position 1. To remove the number 1, write `a.remove(Integer.valueOf(1))`.
+! Adding to or removing from a list inside `for (int x : a)` throws a `ConcurrentModificationException`. Use `removeIf` or an `Iterator`.
+! `List.of(...)` can't be changed. Calling `add` on it throws an `UnsupportedOperationException`.
+! `remove` with a `long`, such as `orders.remove(id)`, compiles but looks for an element equal to that number. In a list of objects it finds nothing and returns `false`. To remove by a field, use `removeIf(o -> o.id() == id)`.
+ret: List.add(E element) | boolean | Always `true`, so people ignore it.
+ret: List.add(int index, E element) | void |
+ret: List.addAll(Collection others) | boolean | `true` if the list changed.
+ret: List.get(int index) | E |
+ret: List.getFirst() | E | Throws if the list is empty. `getLast()` too.
+ret: List.set(int index, E element) | E | The old one, which was there before.
+ret: List.remove(int index) | E | The one it took out.
+ret: List.remove(Object element) | boolean | `true` if it was there. Only the first match goes.
+ret: List.removeIf(Predicate test) | boolean | `true` if it removed anything.
+ret: List.removeFirst() | E | The one it took out. Throws if the list is empty. `removeLast()` too.
+ret: List.contains(Object element) | boolean |
+ret: List.indexOf(Object element) | int | The first position, or -1 if it isn't there.
+ret: List.size() | int |
+ret: List.isEmpty() | boolean |
+ret: List.subList(int from, int to) | List<E> | A window on the same list, not a copy.
+ret: List.reversed() | List<E> | A backwards view. The list itself doesn't change.
+ret: List.sort(Comparator order) | void | It sorts the list itself.
+ret: List.clear() | void |
+ret: static List.of(E... elements) | List<E> | It can never change.
+ret: static List.copyOf(Collection others) | List<E> | It can never change.
+see: Iterator, Sorting, Arrays, ArrayDeque
+
+# HashMap
+py: dict, defaultdict, Counter, {}, get, items, keys, values, setdefault, in, Map, dictionary, hash table
+say: Keys and values, and Python's `dict`. It keeps no order. Declare the variable as `Map`, and create a `HashMap`.
+how: The key's `hashCode()` picks one of many buckets, and `equals` finds the key inside it. With few keys in each bucket, that takes the same time however big the map is. When it's three quarters full, Java doubles the buckets and spreads the keys out again.
+draw: hash
+cost: get, put, remove, containsKey | O(1)
+cost: containsValue | O(n)
+cost: Go through all of it | O(n)
+setup: Map<String, Integer> d = new HashMap<>(Map.of("a", 1, "b", 2));
+> new HashMap<String, Integer>() | {} | A new, empty map. | O(1) | {}
+> Map.of("a", 1, "b", 2).size() | len({"a": 1, "b": 2}) | `Map.of` makes a map that can never change. | O(n) | 2
+> d.get("a") | d.get("a") | The value, or `null` if the key isn't there. It never throws. | O(1) | 1
+> d.get("z") | d.get("z") | A missing key gives `null`. | O(1) | null
+> d.getOrDefault("z", 0) | d.get("z", 0) | The value, or your default. The default isn't stored. | O(1) | 0
+> d.put("c", 3); | d["c"] = 3 | Stores a value and replaces the old one. | O(1) | d: {a=1, b=2, c=3}
+> d.containsKey("a") | "a" in d | Whether the key is there. | O(1) | true
+> d.remove("a") | d.pop("a", None) | Removes the key and returns its value, or `null`. | O(1) | 1
+> d.size() | len(d) | How many keys there are. | O(1) | 2
+> d.merge("a", 5, Integer::sum); | d["a"] = d.get("a", 0) + 5 | Adds to a number, or stores it if the key is new. This is how you count things. | O(1) | d: {a=6, b=2}
+> d.computeIfAbsent("c", k -> 9) | d.setdefault("c", 9) | The value, after creating and storing it if it was missing. | O(1) | 9
+> d.computeIfPresent("a", (k, v) -> v == 1 ? null : v - 1); | del d["a"] | Changes a value that's there. Returning `null` removes the key. | O(1) | d: {b=2}
+> d.putIfAbsent("a", 7); | d.setdefault("a", 7) | Stores the value only if the key is new. | O(1) | d: {a=1, b=2}
+> d.keySet() | d.keys() | All keys. | O(1) | [a, b]
+> d.values() | d.values() | All values. | O(1) | [1, 2]
+> d.entrySet() | d.items() | All pairs, to loop over. | O(1) | [a=1, b=2]
+> d.values().removeIf(v -> v < 2); | d = {k: v for k, v in d.items() if not v < 2} | Removes pairs by value. The same works on `keySet()` and `entrySet()`. | O(n) | d: {b=2}
+ex: Loop over keys and values
+  for k, v in d.items():
+      print(k, v)
+---
+  for (Map.Entry<String, Integer> e : d.entrySet()) {
+      System.out.println(e.getKey() + " " + e.getValue());
+  }
+  d.forEach((k, v) -> System.out.println(k + " " + v));
+.
+ex: defaultdict(list)
+  groups = defaultdict(list)
+  groups["ACME"].append(5)
+---
+  Map<String, List<Integer>> groups = new HashMap<>();
+  groups.computeIfAbsent("ACME", k -> new ArrayList<>()).add(5);
+.
+ex: Counter
+  counts = Counter(words)
+---
+  List<String> words = List.of("buy", "sell", "buy");
+  Map<String, Integer> counts = new HashMap<>();
+  for (String w : words) counts.merge(w, 1, Integer::sum);
+.
+! `int n = d.get("z");` crashes with a `NullPointerException` when the key is missing, because `null` can't become an `int`. `d.get("z").toString()` crashes too, and so does reading any field or method of a missing value. Check for `null` first, or use `getOrDefault`.
+! The key's class needs a matching `equals` and `hashCode`. Strings, numbers, enums, and records have them. Your own classes don't until you write them.
+! Never change an object while it's a key. Its bucket no longer fits, and the map can't find it.
+ret: Map.get(Object key) | V | `null` if the key isn't there.
+ret: Map.getOrDefault(Object key, V other) | V | `other` if the key isn't there.
+ret: Map.put(K key, V value) | V | The old value, or `null` if the key is new.
+ret: Map.putIfAbsent(K key, V value) | V | The value already there, or `null` if yours went in.
+ret: Map.computeIfAbsent(K key, Function make) | V | The value that's there now, whether old or just made.
+ret: Map.compute(K key, BiFunction change) | V | The new value.
+ret: Map.merge(K key, V value, BiFunction join) | V | The new value.
+ret: Map.remove(Object key) | V | The value it took out, or `null` if the key wasn't there.
+ret: Map.containsKey(Object key) | boolean |
+ret: Map.keySet() | Set<K> | A view. Removing from it removes from the map.
+ret: Map.values() | Collection<V> | A view, like `keySet()`.
+ret: Map.entrySet() | Set<Map.Entry<K, V>> | A view, like `keySet()`.
+ret: Map.Entry.getKey() | K |
+ret: Map.Entry.getValue() | V |
+ret: Map.size() | int |
+ret: Map.isEmpty() | boolean |
+ret: Map.clear() | void |
+see: LinkedHashMap, TreeMap, equals and hashCode, HashSet
+
+# LinkedHashMap
+py: dict, OrderedDict, insertion order, move_to_end, LRU cache
+say: A `HashMap` that remembers the order in which keys were added. Python's `dict` does this too.
+how: It's a `HashMap` whose entries are also linked in a line, each to the one before and after it. So it can remove any key in O(1) and still keep the order of the rest.
+draw: linked
+cost: get, put, remove, containsKey | O(1)
+cost: The oldest or newest entry | O(1)
+setup: Map<String, Integer> d = new LinkedHashMap<>();
+setup: d.put("z", 1); d.put("a", 2);
+> d.keySet() | list(d) | The keys, in the order they were added. | O(1) | [z, a]
+> d.put("z", 5); | d["z"] = 5 | Replacing a value doesn't move the key. | O(1) | d: {z=5, a=2}
+> d.remove("z"); d.put("z", 5); | d.move_to_end("z") | Remove it and add it again to move it to the end. | O(1) | d: {a=2, z=5}
+> d.entrySet().iterator().next() | next(iter(d.items())) | The oldest pair. | O(1) | z=1
+> d.values().iterator().next() | next(iter(d.values())) | The oldest value. | O(1) | 1
+! It isn't sorted. For sorted keys, use `TreeMap`.
+! `iterator().next()` throws if the map is empty, so check `isEmpty()` first.
+see: HashMap, TreeMap
+
+# TreeMap
+py: SortedDict, sortedcontainers, bisect, sorted dict, bisect_left, bisect_right, min key, max key, peekitem, NavigableMap
+say: A map that keeps its keys sorted. Python has nothing built in for this. The closest is `SortedDict` from the sortedcontainers package, which the Python side shows here.
+how: The keys sit in a binary search tree: smaller ones to the left, larger ones to the right. After each change it rebalances itself, so it never gets deep. A million keys are at most about 40 steps down, and usually 20.
+draw: tree
+cost: get, put, remove, containsKey | O(log n)
+cost: Smallest, largest, or nearest key | O(log n)
+cost: Go through all of it, in order | O(n)
+setup: TreeMap<Integer, String> t = new TreeMap<>(Map.of(10, "a", 20, "b", 30, "c"));
+> t.firstKey() | t.keys()[0] | The smallest key. Throws if the map is empty. | O(log n) | 10
+> t.lastKey() | t.keys()[-1] | The largest key. Throws if the map is empty. | O(log n) | 30
+> t.firstEntry() | t.peekitem(0) | The pair with the smallest key, or `null` if the map is empty. | O(log n) | 10=a
+> t.firstEntry().getValue() | t.peekitem(0)[1] | The value of the smallest key. | O(log n) | a
+> t.lastEntry() | t.peekitem(-1) | The pair with the largest key, or `null`. | O(log n) | 30=c
+> t.pollFirstEntry() | t.popitem(0) | Removes the pair with the smallest key and returns it, or `null`. | O(log n) | 10=a
+> t.floorKey(25) | t.keys()[t.bisect_right(25) - 1] | The largest key that's 25 or less, or `null`. | O(log n) | 20
+> t.ceilingKey(25) | t.keys()[t.bisect_left(25)] | The smallest key that's 25 or more, or `null`. | O(log n) | 30
+> t.lowerKey(20) | t.keys()[t.bisect_left(20) - 1] | The largest key below 20, or `null`. | O(log n) | 10
+> t.higherKey(20) | t.keys()[t.bisect_right(20)] | The smallest key above 20, or `null`. | O(log n) | 30
+> t.headMap(20, true) | {k: v for k, v in t.items() if k <= 20} | The part with keys up to 20. `true` includes 20 itself. It's a window, not a copy. | O(1) | {10=a, 20=b}
+> t.tailMap(20, false) | {k: v for k, v in t.items() if k > 20} | The part with keys above 20. | O(1) | {30=c}
+> t.descendingMap() | dict(reversed(t.items())) | The same map, largest key first. | O(1) | {30=c, 20=b, 10=a}
+> t.put(15, "x"); | t[15] = "x" | Everything a `HashMap` can do works here too, in O(log n). | O(log n) | t: {10=a, 15=x, 20=b, 30=c}
+ex: Largest key first
+  # keep the keys negative, or read from the end
+---
+  TreeMap<Integer, String> down = new TreeMap<>(Comparator.reverseOrder());
+  down.put(10, "a");
+  down.put(30, "c");
+  System.out.println(down.firstKey());  // 30
+.
+! Declare the variable as `TreeMap`. As a plain `Map` it has no `firstKey` or `floorKey`.
+! With a reversed comparator, `firstKey` is the largest key, and `floorKey` and `ceilingKey` swap too. They follow the map's own order.
+! `size()` of a `headMap` or `tailMap` counts the keys one by one, so it's O(n).
+ret: TreeMap.firstKey() | K | Throws if the map is empty. `lastKey()` too.
+ret: TreeMap.firstEntry() | Map.Entry<K, V> | `null` if the map is empty. `lastEntry()` too.
+ret: TreeMap.pollFirstEntry() | Map.Entry<K, V> | The one it took out, or `null`. `pollLastEntry()` too.
+ret: TreeMap.floorKey(K key) | K | The nearest key at or before this one, or `null`.
+ret: TreeMap.ceilingKey(K key) | K | The nearest key at or after this one, or `null`.
+ret: TreeMap.lowerKey(K key) | K | The nearest key strictly before, or `null`.
+ret: TreeMap.higherKey(K key) | K | The nearest key strictly after, or `null`.
+ret: TreeMap.floorEntry(K key) | Map.Entry<K, V> | Like `floorKey`, with the value. `ceilingEntry()` too.
+ret: TreeMap.headMap(K to, boolean included) | NavigableMap<K, V> | A view of everything before `to`.
+ret: TreeMap.tailMap(K from, boolean included) | NavigableMap<K, V> | A view of everything after `from`.
+ret: TreeMap.descendingMap() | NavigableMap<K, V> | A backwards view.
+see: HashMap, Comparator, TreeSet, PriorityQueue
+
+# HashSet
+py: set, set(), add, in, discard, union, intersection, Set, unique, seen, frozenset
+say: A collection without duplicates, and Python's `set`. It keeps no order.
+how: It's a `HashMap` that only uses the keys, so it's just as fast and needs the same `equals` and `hashCode`.
+draw: hash
+cost: add, remove, contains | O(1)
+cost: Go through all of it | O(n)
+setup: Set<Integer> s = new HashSet<>(Set.of(1, 2, 3));
+> new HashSet<Integer>() | set() | A new, empty set. | O(1) | []
+> s.add(4) | s.add(4) | Adds it. Returns `true` if it's new, and `false` if it was already there. | O(1) | true
+> s.add(3) | s.add(3) | Already there, so nothing changes. | O(1) | false
+> s.contains(2) | 2 in s | Whether it's in the set. | O(1) | true
+> s.remove(2) | s.discard(2) | Removes it. Returns whether it was there, and never throws. | O(1) | true
+> s.size() | len(s) | How many there are. | O(1) | 3
+> new HashSet<>(List.of(5, 5, 6)) | set([5, 5, 6]) | A set made from a list, without the duplicates. | O(n) | [5, 6]
+> s.addAll(Set.of(3, 4)); | s \|= {3, 4} | Union: adds everything from the other set. | O(k) for k new ones | s: [1, 2, 3, 4]
+> s.retainAll(Set.of(2, 3, 4)); | s &= {2, 3, 4} | Intersection: keeps only what's in both. | O(n) | s: [2, 3]
+> s.removeAll(Set.of(1, 2)); | s -= {1, 2} | Difference: removes everything in the other set. | O(n) | s: [3]
+> s.containsAll(Set.of(1, 2)) | {1, 2} <= s | Whether it has all of them. | O(k) for k others | true
+ex: Find the first repeat
+  seen = set()
+  for x in a:
+      if x in seen:
+          return x
+      seen.add(x)
+---
+  Set<Integer> seen = new HashSet<>();
+  for (int x : List.of(4, 7, 4)) {
+      if (!seen.add(x)) {
+          System.out.println(x);  // add returned false
+          break;
+      }
+  }
+.
+! `addAll`, `retainAll`, and `removeAll` change the set itself. Copy it first with `new HashSet<>(s)` to keep the original.
+! For a set that remembers the order things were added, use `new LinkedHashSet<>()`.
+ret: Set.add(E element) | boolean | `true` if it's new, `false` if it was already there.
+ret: Set.remove(Object element) | boolean | `true` if it was there.
+ret: Set.contains(Object element) | boolean |
+ret: Set.addAll(Collection others) | boolean | `true` if the set changed. `retainAll` and `removeAll` too.
+ret: Set.removeIf(Predicate test) | boolean | `true` if it removed anything.
+ret: Set.size() | int |
+ret: Set.isEmpty() | boolean |
+see: HashMap, TreeSet, equals and hashCode
+
+# TreeSet
+py: SortedSet, SortedList, sortedcontainers, bisect, sorted set, NavigableSet
+say: A set that keeps its elements sorted, and can find the nearest one.
+how: It's a `TreeMap` that only uses the keys.
+draw: tree
+cost: add, remove, contains | O(log n)
+cost: Smallest, largest, or nearest | O(log n)
+setup: TreeSet<Integer> s = new TreeSet<>(List.of(30, 10, 20));
+> s | sorted(s) | Always in order. | O(n) | [10, 20, 30]
+> s.first() | s[0] | The smallest. Throws if the set is empty. | O(log n) | 10
+> s.last() | s[-1] | The largest. Throws if the set is empty. | O(log n) | 30
+> s.pollFirst() | s.pop(0) | Removes the smallest and returns it, or `null`. | O(log n) | 10
+> s.floor(25) | s[s.bisect_right(25) - 1] | The largest that's 25 or less, or `null`. | O(log n) | 20
+> s.ceiling(25) | s[s.bisect_left(25)] | The smallest that's 25 or more, or `null`. | O(log n) | 30
+> s.lower(20) | s[s.bisect_left(20) - 1] | The largest below 20, or `null`. | O(log n) | 10
+> s.higher(20) | s[s.bisect_right(20)] | The smallest above 20, or `null`. | O(log n) | 30
+> s.headSet(20) | [x for x in s if x < 20] | Everything below 20, as a window on the same set. | O(1) | [10]
+> s.tailSet(20) | [x for x in s if x >= 20] | Everything from 20 up. | O(1) | [20, 30]
+! With your own comparator, two elements that compare as 0 count as the same one, and the second isn't added. Break ties with something unique, such as an id.
+ret: TreeSet.first() | E | Throws if the set is empty. `last()` too.
+ret: TreeSet.pollFirst() | E | The one it took out, or `null`. `pollLast()` too.
+ret: TreeSet.floor(E element) | E | The nearest one at or before, or `null`. `lower()` is strictly before.
+ret: TreeSet.ceiling(E element) | E | The nearest one at or after, or `null`. `higher()` is strictly after.
+see: TreeMap, HashSet, Comparator
+
+# ArrayDeque
+py: deque, collections.deque, popleft, appendleft, append, queue, stack, Queue, Deque, Stack, FIFO, LIFO
+say: A line of things that's quick at both ends, and Python's `deque`. Use it for queues and for stacks. Declare the variable as `Deque`.
+how: It's an array used as a circle, with a marker for the front and one for the back. Taking from the front only moves a marker, so nothing has to shift.
+draw: ring
+cost: Add, look, or remove at either end | O(1)
+cost: Search, or remove from the middle | O(n)
+setup: Deque<Integer> q = new ArrayDeque<>(List.of(1, 2, 3));
+> new ArrayDeque<Integer>() | deque() | A new, empty one. | O(1) | []
+> q.addLast(4); | q.append(4) | Adds at the back. | O(1) | q: [1, 2, 3, 4]
+> q.addFirst(0); | q.appendleft(0) | Adds at the front. | O(1) | q: [0, 1, 2, 3]
+> q.pollFirst() | q.popleft() | Removes the first one, at the front, and returns it, or `null` if it's empty. | O(1) | 1
+> q.pollLast() | q.pop() | Removes the back and returns it, or `null` if it's empty. | O(1) | 3
+> q.peekFirst() | q[0] | Looks at the front, or `null` if it's empty. | O(1) | 1
+> q.peekLast() | q[-1] | Looks at the back, or `null` if it's empty. | O(1) | 3
+> q.size() | len(q) | How many there are. | O(1) | 3
+> q.isEmpty() | not q | Whether there are none. | O(1) | false
+> q.remove(2); | q.remove(2) | Removes the first element that equals 2. It has to search. | O(n) | q: [1, 3]
+> q.push(9); | q.appendleft(9) | For a stack: puts it on top, which is the front. | O(1) | q: [9, 1, 2, 3]
+> q.pop() | q.popleft() | For a stack: takes the top. Throws if it's empty. | O(1) | 1
+ex: Keep only what's recent
+  while q and now - q[0] >= 60:
+      q.popleft()
+---
+  int now = 62;
+  while (!q.isEmpty() && now - q.peekFirst() >= 60) {
+      q.pollFirst();
+  }
+.
+! There are three names for most things. `removeFirst` and `getFirst` throw on an empty deque. `pollFirst` and `peekFirst` return `null`.
+! Python's stack pushes and pops at the back. Java's `push` and `pop` use the front. Use one pair of names and don't mix them.
+! It can't hold `null`, and it has no `get(i)`.
+ret: ArrayDeque.addLast(E element) | void | `addFirst` too.
+ret: ArrayDeque.peekFirst() | E | `null` if it's empty. It stays in the queue. `peekLast()` too.
+ret: ArrayDeque.pollFirst() | E | The one it took out, or `null`. `pollLast()` too.
+ret: ArrayDeque.removeFirst() | E | The one it took out. Throws if it's empty. `removeLast()` too.
+ret: ArrayDeque.push(E element) | void | Adds at the front, for a stack.
+ret: ArrayDeque.pop() | E | The one it took from the front. Throws if it's empty.
+ret: ArrayDeque.size() | int |
+ret: ArrayDeque.isEmpty() | boolean |
+see: PriorityQueue, ArrayList, BlockingQueue
+
+# PriorityQueue
+py: heapq, heappush, heappop, heapify, heap, min heap, max heap, nlargest, nsmallest, heapreplace
+say: Always gives you the smallest element next, and Python's `heapq`. You decide what smallest means with a `Comparator`.
+how: It's a binary heap: a tree in which every parent comes before its children. The smallest is always at the top. Adding lets the new element climb up, and taking the top lets another sink down, one level at a time. The rest is only partly sorted.
+draw: heap
+cost: Look at the smallest | O(1)
+cost: Add, or take the smallest | O(log n)
+cost: Search, or remove any other element | O(n)
+setup: PriorityQueue<Integer> h = new PriorityQueue<>(List.of(5, 1, 3));
+> new PriorityQueue<Integer>() | [] | A new, empty heap. | O(1) | []
+> h.peek() | h[0] | The smallest, or `null` if it's empty. | O(1) | 1
+> h.poll() | heapq.heappop(h) | Removes the smallest and returns it, or `null` if it's empty. | O(log n) | 1
+> h.offer(0); | heapq.heappush(h, 0) | Adds an element. `add` does the same. | O(log n) | h: [0, 1, 3, 5]
+> h.size() | len(h) | How many there are. | O(1) | 3
+> h.remove(3) | h.remove(3); heapq.heapify(h) | Removes one that equals 3. It has to search for it. | O(n) | true
+> new PriorityQueue<Integer>(Comparator.reverseOrder()) | heapq.heapify([-x for x in a]) | A heap that gives the largest first. No minus signs needed. | O(1) | []
+ex: Order by your own rule
+  heapq.heappush(h, (job.time, job.id, job))
+  _, _, first = heapq.heappop(h)
+---
+  record Job(int time, int id) {}
+  PriorityQueue<Job> jobs = new PriorityQueue<>(
+          Comparator.comparingInt(Job::time).thenComparingInt(Job::id));
+  jobs.offer(new Job(5, 1));
+  jobs.offer(new Job(2, 2));
+  Job first = jobs.poll();  // Job[time=2, id=2]
+.
+ex: Keep the 3 largest
+  best = heapq.nlargest(3, a)
+---
+  PriorityQueue<Integer> best = new PriorityQueue<>();
+  for (int x : List.of(4, 9, 1, 7, 8)) {
+      best.offer(x);
+      if (best.size() > 3) best.poll();  // drops the smallest
+  }
+.
+! Looping over it, or printing it, doesn't go in sorted order. Only `poll` does.
+! Elements that tie come out in any order. If equal ones must come out first come, first served, add a counter or an id to the comparator.
+! If you change a field that the comparator uses, the heap doesn't notice. Remove the element first, change it, and add it again.
+ret: PriorityQueue.offer(E element) | boolean | Always `true`, so people ignore it. `add` is the same.
+ret: PriorityQueue.peek() | E | The next one, or `null` if it's empty. It stays in the queue.
+ret: PriorityQueue.poll() | E | The one it took out, or `null` if it's empty.
+ret: PriorityQueue.remove(Object element) | boolean | `true` if it was there.
+ret: PriorityQueue.size() | int |
+ret: PriorityQueue.isEmpty() | boolean |
+see: Comparator, TreeMap, Sorting
+
+# LinkedList
+py: linked list, deque
+say: Every element points to the next one and the one before. You'll see it in interviews and rarely in good code.
+how: Removing an element you're already standing at takes no shifting. But getting to it means walking there one by one, and memory jumps make that slow.
+draw: linked
+cost: Add or remove at either end | O(1)
+cost: Read by position | O(n)
+cost: Search | O(n)
+! For a queue or stack, `ArrayDeque` is faster. For a list, `ArrayList` is. To remove any element by key in O(1) and keep the order, use `LinkedHashMap`.
+see: ArrayDeque, LinkedHashMap, Classes
+
+# Arrays
+py: list, [0] * n, array, numpy, [], fixed size, 2d list, matrix, grid
+say: A fixed number of values of one type. An `int[]` holds the numbers themselves, so it's the fastest way to store many of them. It can't grow.
+how: One block of memory. New arrays are filled with `0`, `false`, or `null`.
+draw: array
+cost: Read or write a position | O(1)
+cost: Copy, fill, or search | O(n)
+cost: Sort | O(n log n)
+setup: int[] a = {3, 1, 2};
+> new int[4] | [0] * 4 | Four zeros. | O(n) | [0, 0, 0, 0]
+> a.length | len(a) | How many. No parentheses: it's a field, not a method. | O(1) | 3
+> a[0] | a[0] | Reads a position. Outside the array it throws. | O(1) | 3
+> a[a.length - 1] | a[-1] | The last one. | O(1) | 2
+> a[0] = 9; | a[0] = 9 | Writes a position. | O(1) | a: [9, 1, 2]
+> Arrays.toString(a) | str(a) | Text you can read. Printing an array directly shows something like `[I@1b6d3586`. | O(n) | [3, 1, 2]
+> Arrays.sort(a); | a.sort() | Sorts, smallest first. | O(n log n) | a: [1, 2, 3]
+> Arrays.fill(a, 7); | a = [7] * len(a) | Sets every position to the same value. | O(n) | a: [7, 7, 7]
+> Arrays.copyOf(a, 5) | a + [0] * 2 | A longer or shorter copy. | O(n) | [3, 1, 2, 0, 0]
+> Arrays.copyOfRange(a, 1, 3) | a[1:3] | A copy of one part. | O(n) | [1, 2]
+> a.clone() | a[:] | A copy. | O(n) | [3, 1, 2]
+> Arrays.equals(a, new int[] {3, 1, 2}) | a == [3, 1, 2] | Whether the elements are equal. | O(n) | true
+> Arrays.stream(a).sum() | sum(a) | The sum. `max()` and `min()` need `.getAsInt()` after them. | O(n) | 6
+> Arrays.stream(a).max().getAsInt() | max(a) | The largest. | O(n) | 3
+> new int[2][3].length | len([[0] * 3 for _ in range(2)]) | A grid of 2 rows and 3 columns. Read it with `grid[row][col]`. | O(rows * columns) | 2
+> Arrays.binarySearch(new int[] {10, 20, 30}, 20) | bisect.bisect_left([10, 20, 30], 20) | The position in a sorted array. If it's missing, a negative number. | O(log n) | 1
+! `a == b` asks whether they're the same array. Use `Arrays.equals`.
+! `Arrays.sort` can't sort an `int[]` with a comparator. For largest first, sort it and read it backwards, or use an `Integer[]`.
+ret: static Arrays.sort(int[] array) | void | It sorts the array itself.
+ret: static Arrays.toString(int[] array) | String | Text you can read. Printing the array directly doesn't give that.
+ret: static Arrays.fill(int[] array, int value) | void |
+ret: static Arrays.copyOf(int[] array, int length) | int[] | A new array.
+ret: static Arrays.copyOfRange(int[] array, int from, int to) | int[] | A new array.
+ret: static Arrays.equals(int[] a, int[] b) | boolean |
+ret: static Arrays.asList(T... elements) | List<T> | You can replace elements in it, but not add or remove.
+see: ArrayList, Sorting, Loops
+
+# Iterator
+py: iter, next, iterate, remove while looping, __iter__, generator
+say: Walks through a collection one element at a time. You mostly need it to remove elements during a loop.
+setup: List<Integer> a = new ArrayList<>(List.of(1, 2, 3, 4));
+setup: Iterator<Integer> it = a.iterator();
+> it.hasNext() | any(True for _ in it) | Whether there's another element. | O(1) | true
+> it.next() | next(it) | Moves on and returns that element. Throws if there is none. | O(1) | 1
+> it.next(); it.remove(); | del a[0] | Removes the element that `next` just returned. | O(n) in an ArrayList | a: [2, 3, 4]
+ex: Remove while looping
+  a = [x for x in a if x % 2 != 0]
+---
+  for (Iterator<Integer> i = a.iterator(); i.hasNext(); ) {
+      int x = i.next();
+      if (x % 2 == 0) i.remove();
+  }
+  // or, for a simple test:
+  a.removeIf(x -> x % 2 == 0);
+.
+! Removing with the collection's own `remove` during a loop throws a `ConcurrentModificationException`. Only the iterator's `remove` is safe.
+! Each `remove` is O(n) in an `ArrayList`, and O(1) in a `HashMap`, `HashSet`, or `LinkedHashMap`. `removeIf` is O(n) for the whole list.
+ret: Iterator.hasNext() | boolean |
+ret: Iterator.next() | E | It also moves on. Throws if there's nothing left.
+ret: Iterator.remove() | void | Removes the last one `next()` gave you.
+see: ArrayList, Loops, Interfaces
+
+# Collections helpers
+py: min, max, sum, reversed, shuffle, count, sorted, frozenset, list(reversed)
+say: The class `Collections`, with an s at the end, holds ready-made methods for lists and sets.
+setup: List<Integer> a = new ArrayList<>(List.of(3, 1, 2));
+> Collections.max(a) | max(a) | The largest. Takes a comparator as a second argument. Throws if it's empty. | O(n) | 3
+> Collections.min(a) | min(a) | The smallest. | O(n) | 1
+> Collections.reverse(a); | a.reverse() | Turns the list around. | O(n) | a: [2, 1, 3]
+> Collections.sort(a); | a.sort() | The same as `a.sort(null)`. | O(n log n) | a: [1, 2, 3]
+> Collections.swap(a, 0, 2); | a[0], a[2] = a[2], a[0] | Swaps two positions. | O(1) | a: [2, 1, 3]
+> Collections.frequency(a, 3) | a.count(3) | How many elements equal 3. | O(n) | 1
+> Collections.nCopies(3, 0) | [0] * 3 | A list of copies that can't change. | O(1) | [0, 0, 0]
+> Collections.unmodifiableList(a) | tuple(a) | A view that others can read but not change. | O(1) | [3, 1, 2]
+> List.copyOf(a) | tuple(a) | A copy that can never change. | O(n) | [3, 1, 2]
+! `Collection` without the s is the interface that lists, sets, and queues share. It's a different thing.
+ret: static Collections.min(Collection items, Comparator order) | T | Throws if it's empty. On a tie, the first one.
+ret: static Collections.max(Collection items, Comparator order) | T | Throws if it's empty. On a tie, the first one.
+ret: static Collections.sort(List list) | void | It changes the list itself.
+ret: static Collections.reverse(List list) | void | It changes the list itself.
+ret: static Collections.swap(List list, int i, int j) | void |
+ret: static Collections.shuffle(List list) | void |
+ret: static Collections.frequency(Collection items, Object element) | int |
+see: ArrayList, Sorting
+
+= Sorting and comparing
+
+# Comparator
+py: key=, sort key, lambda key, cmp_to_key, itemgetter, attrgetter, reverse=True, sort by, descending, tie, thenComparing, comparing, compare
+say: Says which of two things comes first. Python's `key=` does the same job. You can give one to `sort`, `TreeMap`, `TreeSet`, `PriorityQueue`, `max`, and `min`.
+how: Its one method, `compare(a, b)`, returns a negative number if `a` comes first, a positive one if `b` does, and 0 if they tie. You rarely write that yourself, because `comparing` builds it from a key.
+setup: record Person(String name, int age) {
+setup:     public String toString() { return name + " " + age; }
+setup: }
+setup: List<Person> people = new ArrayList<>(List.of(new Person("Mia", 30), new Person("Leo", 25), new Person("Ada", 30)));
+> people.sort(Comparator.comparingInt(Person::age)); | people.sort(key=lambda p: p.age) | By a number, smallest first. | O(n log n) | people: [Leo 25, Mia 30, Ada 30]
+> people.sort(Comparator.comparing(Person::name)); | people.sort(key=lambda p: p.name) | By anything else that has an order, such as text. | O(n log n) | people: [Ada 30, Leo 25, Mia 30]
+> people.sort(Comparator.comparingInt(Person::age).reversed()); | people.sort(key=lambda p: -p.age) | Largest first. It turns around everything before it in the chain. | O(n log n) | people: [Mia 30, Ada 30, Leo 25]
+> people.sort(Comparator.comparingInt(Person::age).thenComparing(Person::name)); | people.sort(key=lambda p: (p.age, p.name)) | By age, and by name when the ages are equal. Like a tuple as the key. | O(n log n) | people: [Leo 25, Ada 30, Mia 30]
+> people.sort(Comparator.comparingInt(Person::age).reversed().thenComparing(Person::name)); | people.sort(key=lambda p: (-p.age, p.name)) | Oldest first, then by name from A to Z. | O(n log n) | people: [Ada 30, Mia 30, Leo 25]
+> people.sort((a, b) -> Integer.compare(a.age(), b.age())); | people.sort(key=cmp_to_key(lambda a, b: a.age - b.age)) | Written by hand. Swap `a` and `b` for largest first. | O(n log n) | people: [Leo 25, Mia 30, Ada 30]
+> Collections.min(people, Comparator.comparingInt(Person::age)) | min(people, key=lambda p: p.age) | The one that comes first. | O(n) | Leo 25
+> Integer.compare(3, 5) | (3 > 5) - (3 < 5) | Negative, 0, or positive. `Long.compare` and `Double.compare` do the same. | O(1) | -1
+> Comparator.<Integer>naturalOrder().compare(3, 5) | (3 > 5) - (3 < 5) | The normal order: numbers up, text from A to Z. | O(1) | -1
+> Comparator.<Integer>reverseOrder().compare(3, 5) | (5 > 3) - (5 < 3) | The normal order turned around. | O(1) | 1
+> new TreeMap<Integer, String>(Comparator.reverseOrder()) | SortedDict(neg) | A map with its largest key first. | O(1) | {}
+ex: Sort a map's entries by value
+  sorted(d.items(), key=lambda e: e[1], reverse=True)
+---
+  Map<String, Integer> d = Map.of("a", 1, "b", 9);
+  List<Map.Entry<String, Integer>> entries = new ArrayList<>(d.entrySet());
+  entries.sort(Map.Entry.comparingByValue(Comparator.reverseOrder()));
+.
+ex: Write one with a name
+  def by_age(p):
+      return p.age
+---
+  Comparator<Person> byAge = Comparator.comparingInt(Person::age);
+  people.sort(byAge);
+  PriorityQueue<Person> queue = new PriorityQueue<>(byAge);
+.
+! A comparator returns a number, never true or false, so `(a, b) -> a.age() < b.age()` doesn't compile. Use `Comparator.comparingInt(Person::age)`.
+! `Collections.min` and `Collections.max` throw a `NoSuchElementException` when the list is empty. Check `isEmpty()` first. On a tie, they keep the first one.
+! Don't write `(a, b) -> a - b`. With big or negative numbers it overflows and the order comes out wrong. Use `Integer.compare(a, b)`.
+! `comparing(p -> p.age()).reversed()` doesn't compile, because Java no longer knows what `p` is. Use `Person::age`, or write the type: `(Person p) -> p.age()`.
+! `reversed()` at the end turns the whole chain around, ties included. To reverse only the second part, write `thenComparing(Person::name, Comparator.reverseOrder())`.
+ret: Comparator.compare(T a, T b) | int | Negative if `a` comes first, positive if `b` does, 0 on a tie.
+ret: static Comparator.comparing(Function key) | Comparator<T> |
+ret: static Comparator.comparingInt(ToIntFunction key) | Comparator<T> |
+ret: Comparator.thenComparing(Comparator next) | Comparator<T> | A new one. The old one doesn't change.
+ret: Comparator.reversed() | Comparator<T> | A new one. The old one doesn't change.
+see: Sorting, Comparable, PriorityQueue, TreeMap, Lambdas
+
+# Sorting
+py: sorted, sort, reverse=True, descending, ascending, key, list.sort, stable sort
+say: `list.sort(comparator)` sorts in place, like Python's `list.sort`. For a sorted copy, like `sorted`, use a stream.
+how: Java uses the same method as Python for lists, called Timsort. Elements that tie keep the order they had.
+cost: Sort | O(n log n)
+setup: List<Integer> a = new ArrayList<>(List.of(3, 1, 2));
+setup: List<String> words = new ArrayList<>(List.of("pear", "fig", "apple"));
+> a.sort(null); | a.sort() | Smallest first. `null` means the normal order. | O(n log n) | a: [1, 2, 3]
+> a.sort(Comparator.reverseOrder()); | a.sort(reverse=True) | Largest first. | O(n log n) | a: [3, 2, 1]
+> a.stream().sorted().toList() | sorted(a) | A sorted copy. The original stays as it is. | O(n log n) | [1, 2, 3]
+> words.sort(Comparator.comparingInt(String::length)); | words.sort(key=len) | By a key. | O(n log n) | words: [fig, pear, apple]
+> words.sort(Comparator.comparingInt(String::length).reversed()); | words.sort(key=len, reverse=True) | By a key, largest first. | O(n log n) | words: [apple, pear, fig]
+> words.sort(String.CASE_INSENSITIVE_ORDER); | words.sort(key=str.lower) | Ignores capitals. | O(n log n) | words: [apple, fig, pear]
+! Sorting again after every change is O(n log n) each time. If you always need the smallest, keep a `PriorityQueue` or a `TreeMap` instead.
+see: Comparator, Comparable, Arrays
+
+# Comparable
+py: __lt__, functools.total_ordering, natural order, compareTo
+say: Gives your own class a normal order, so it can be sorted without a comparator. It's Python's `__lt__`.
+how: The class implements `Comparable` and its one method, `compareTo`. It returns a negative number if this object comes first, like a comparator does.
+setup: String x = "apple";
+> x.compareTo("banana") < 0 | "apple" < "banana" | Text can't be compared with `<` in Java. Use `compareTo`. | O(length) | true
+> Integer.valueOf(5).compareTo(3) | (5 > 3) - (5 < 3) | Numbers as objects have it too. | O(1) | 1
+ex: A class with an order
+  @dataclass(order=True)
+  class Ticket:
+      number: int
+---
+  record Ticket(int number) implements Comparable<Ticket> {
+      public int compareTo(Ticket other) {
+          return Integer.compare(number, other.number);
+      }
+  }
+  List<Ticket> line = new ArrayList<>(List.of(new Ticket(2), new Ticket(1)));
+  line.sort(null);
+.
+! Putting objects without an order into a `TreeMap`, `TreeSet`, or `PriorityQueue` compiles, and then throws a `ClassCastException`. Give the collection a comparator, or make the class `Comparable`.
+ret: Comparable.compareTo(T other) | int | Negative if this one comes first, positive if `other` does, 0 on a tie.
+see: Comparator, Sorting, Interfaces
+
+# equals and hashCode
+py: ==, is, __eq__, __hash__, equality, same object, identity, hash
+say: In Java, `==` on objects is Python's `is`. For Python's `==`, call `equals`.
+how: `HashMap` and `HashSet` first use `hashCode` to find a bucket and then `equals` to find the key. So two equal objects must have the same `hashCode`. A record writes both for you.
+setup: String x = new String("ACME"), y = new String("ACME");
+> x == y | x is y | Whether they're the same object. | O(1) | false
+> x.equals(y) | x == y | Whether they're equal. | O(length) | true
+> !x.equals(y) | x != y | Whether they're different. | O(length) | false
+> Objects.equals(x, null) | x == None | Works when either side may be `null`. | O(length) | false
+> Objects.hash("ACME", 5) == Objects.hash("ACME", 5) | hash(("ACME", 5)) == hash(("ACME", 5)) | One hash made from several values. | O(k) for k values | true
+ex: Write them yourself
+  class Key:
+      def __eq__(self, other): ...
+      def __hash__(self): ...
+---
+  class Key {
+      final String stock;
+      final int price;
+      Key(String stock, int price) { this.stock = stock; this.price = price; }
+
+      @Override public boolean equals(Object o) {
+          return o instanceof Key k && stock.equals(k.stock) && price == k.price;
+      }
+      @Override public int hashCode() { return Objects.hash(stock, price); }
+  }
+  // A record does all of this in one line:
+  record Better(String stock, int price) {}
+.
+! `==` works for `int`, `long`, `double`, `boolean`, `char`, and enums. For everything else, including `String`, `Integer`, and `Long`, use `equals`.
+! `Integer` and `Long` objects seem to work with `==` up to 127, because Java reuses small ones. Above that it breaks.
+ret: Object.equals(Object other) | boolean |
+ret: Object.hashCode() | int |
+ret: static Objects.hash(Object... parts) | int |
+see: Records, HashMap, Numbers
+
+= Basics
+
+# Variables and types
+py: int, float, str, bool, type, variable, final, constant, None, null, var, type hint, cast
+say: Every variable has a type, and it never changes. Small letters mean a plain value. A capital means an object, which can be `null`.
+> int x = 5; | x = 5 | A whole number up to about 2.1 billion.
+> long x = 5_000_000_000L; | x = 5_000_000_000 | A bigger whole number, up to about 9 billion billion. Write the `L`.
+> double x = 2.5; | x = 2.5 | A number with a fraction. Python's `float`.
+> boolean x = true; | x = True | `true` or `false`, in small letters.
+> char x = 'a'; | x = "a" | One character, in single quotes.
+> String x = "text"; | x = "text" | Text, in double quotes only.
+> final int X = 5; | X = 5 | Can't be assigned again.
+> var x = new ArrayList<String>(); | x = [] | Java works out the type from the right side. Only inside methods.
+> String x = null; | x = None | No object. Calling a method on it throws a `NullPointerException`.
+> (int) 2.9 | int(2.9) | Turns it into an `int` and cuts off the fraction. | | 2
+> (double) 1 / 2 | 1 / 2 | Makes a `double` first, so the division keeps its fraction. | | 0.5
+! Collections can only hold objects, so it's `List<Integer>` and never `List<int>`. Java converts between `int` and `Integer` for you.
+! `final` on a list means the variable always points at this list. You can still add to it.
+see: Numbers, Strings, Classes
+
+# Numbers
+py: //, %, **, abs, round, min, max, divmod, int, float, inf, overflow, Integer, Long, math, parseInt, sum
+say: Java's numbers have a fixed size, and whole numbers divide to a whole number.
+how: An `int` has 32 bits and a `long` has 64. When a result doesn't fit, Java throws away the top bits and says nothing.
+setup: int a = 7, b = 2;
+> a / b | a // b | Two whole numbers give a whole number. The fraction is cut off. | | 3
+> (double) a / b | a / b | Make one of them a `double` to keep the fraction. | | 3.5
+> -7 / 2 | int(-7 / 2) | Java cuts toward 0. Python's `//` rounds down, to -4. | | -3
+> Math.floorDiv(-7, 2) | -7 // 2 | Rounds down, like Python. | | -4
+> -7 % 2 | math.fmod(-7, 2) | Java's `%` can be negative. | | -1
+> Math.floorMod(-7, 2) | -7 % 2 | Never negative when you divide by a positive number, like Python. | | 1
+> Math.ceilDiv(a, b) | -(-a // b) | Divides and rounds up. | | 4
+> Math.pow(2, 10) | 2.0 ** 10 | A power, as a `double`. There is no `**`. | | 1024.0
+> Math.max(a, b) | max(a, b) | The larger of two. For three, nest them. | | 7
+> Math.abs(-5) | abs(-5) | Without the sign. | | 5
+> Math.round(2.6) | round(2.6) | The nearest whole number, as a `long`. | | 3
+> Math.sqrt(9) | math.sqrt(9) | The square root. | | 3.0
+> Math.clamp(12, 0, 10) | max(0, min(12, 10)) | Keeps a number between two limits. | | 10
+> a++; | a += 1 | Adds 1. `a--` subtracts 1. | | a: 8
+> Integer.parseInt("42") | int("42") | Text to a number. Throws a `NumberFormatException` if it isn't one. | | 42
+> Double.parseDouble("2.5") | float("2.5") | Text to a `double`. | | 2.5
+> Integer.MAX_VALUE | 2**31 - 1 | The largest `int`. Handy as a first value when you look for a minimum. | | 2147483647
+> Integer.MAX_VALUE + 1 | -2**31 | One too many wraps around to the smallest number. | | -2147483648
+> 100_000 * 100_000 | 1410065408 | Both are `int`, so the result overflows, even if you store it in a `long`. | | 1410065408
+> 100_000L * 100_000 | 100_000 * 100_000 | With one `long`, the whole product is a `long`. | | 10000000000
+> Double.POSITIVE_INFINITY | float("inf") | Larger than every other number. | | Infinity
+! Keep money in whole cents. `0.1 + 0.2` is `0.30000000000000004` in Java too.
+! Turn numbers into `long` before you multiply, not after: `(long) price * shares`, and not `(long) (price * shares)`.
+ret: static Math.min(int a, int b) | int | A `long` or `double` if you give it those. `max` too.
+ret: static Math.abs(int a) | int | A `long` or `double` if you give it one.
+ret: static Math.round(double x) | long | Not an `int`.
+ret: static Math.floor(double x) | double | Still a `double`. `ceil` too.
+ret: static Math.floorMod(int a, int b) | int | Like Python's `%`.
+ret: static Math.pow(double a, double b) | double |
+ret: static Math.sqrt(double x) | double |
+ret: static Integer.parseInt(String text) | int | Throws if the text isn't a number.
+ret: static Integer.compare(int a, int b) | int | Negative, 0, or positive.
+ret: static Long.parseLong(String text) | long | Throws if the text isn't a number.
+see: Variables and types, Strings
+
+# Conditions
+py: if, elif, else, and, or, not, ternary, match, case, switch, is None, truthy
+say: Conditions go in parentheses, and must be true or false. An empty list or a 0 doesn't count as false.
+setup: int x = 5; List<Integer> a = List.of(); String s = null;
+> x > 3 && x < 10 | 3 < x < 10 | `and`. Comparisons can't be chained. | | true
+> x < 3 \|\| x == 5 | x < 3 or x == 5 | `or`. | | true
+> !(x > 3) | not x > 3 | `not`. | | false
+> x > 3 ? "big" : "small" | "big" if x > 3 else "small" | One value or the other. | | big
+> a.isEmpty() | not a | Ask an empty list directly. | | true
+> s == null | s is None | `null` is Python's `None`. | | true
+> s != null && s.length() > 2 | s is not None and len(s) > 2 | The second part only runs if the first is true. | | false
+ex: if, elif, else
+  if x > 10:
+      print("big")
+  elif x > 3:
+      print("medium")
+  else:
+      print("small")
+---
+  if (x > 10) {
+      System.out.println("big");
+  } else if (x > 3) {
+      System.out.println("medium");
+  } else {
+      System.out.println("small");
+  }
+.
+ex: match
+  match x:
+      case 1: name = "one"
+      case 2 | 3: name = "few"
+      case _: name = "many"
+---
+  String name = switch (x) {
+      case 1 -> "one";
+      case 2, 3 -> "few";
+      default -> "many";
+  };
+.
+see: Enums, Interfaces, equals and hashCode
+
+# Loops
+py: for, while, range, enumerate, loop, index, zip, break, continue, reversed, in, for else, iterate
+say: The loop over a collection reads like Python's. For numbers, you write the start, the condition, and the step.
+setup: List<String> names = List.of("Mia", "Leo");
+setup: Map<String, Integer> d = Map.of("a", 1);
+ex: Over a collection
+  for name in names:
+      print(name)
+---
+  for (String name : names) {
+      System.out.println(name);
+  }
+.
+ex: range
+  for i in range(5): ...
+  for i in range(2, 10, 3): ...
+  for i in range(4, -1, -1): ...
+---
+  for (int i = 0; i < 5; i++) { }
+  for (int i = 2; i < 10; i += 3) { }
+  for (int i = 4; i >= 0; i--) { }
+.
+ex: enumerate and zip
+  for i, name in enumerate(names):
+      print(i, name)
+---
+  // There is no enumerate or zip. Count the position yourself.
+  for (int i = 0; i < names.size(); i++) {
+      System.out.println(i + " " + names.get(i));
+  }
+.
+ex: Over a map
+  for key, value in d.items():
+      print(key, value)
+---
+  for (Map.Entry<String, Integer> e : d.entrySet()) {
+      System.out.println(e.getKey() + " " + e.getValue());
+  }
+.
+ex: while, break, continue
+  n = 10
+  while n > 0:
+      n -= 1
+      if n == 5: continue
+      if n == 2: break
+---
+  int n = 10;
+  while (n > 0) {
+      n--;
+      if (n == 5) continue;
+      if (n == 2) break;
+  }
+.
+ex: Leave two loops at once
+  # usually a function with return
+---
+  outer:
+  for (int i = 0; i < 3; i++) {
+      for (int j = 0; j < 3; j++) {
+          if (i * j == 2) break outer;
+      }
+  }
+.
+! Changing `x` in `for (int x : a)` doesn't change the list. Use `a.set(i, value)`.
+! Adding to or removing from a collection while looping over it throws. See Iterator.
+see: Iterator, Arrays, Streams
+
+# Methods
+py: def, return, default argument, overloading, *args, varargs, static, public, private, function, self
+say: A method names the type it returns, and the type of every parameter. `void` means it returns nothing.
+ex members: Define and call
+  def total(price, shares):
+      return price * shares
+---
+  static long total(int price, int shares) {
+      return (long) price * shares;
+  }
+  static void main() {
+      long t = total(2500, 100);
+  }
+.
+ex members: Overloading, for default arguments
+  def send(shares, price=0): ...
+---
+  // Java has no default values. Write a second method with
+  // the same name, and call the first from it.
+  static String send(int shares, int price) {
+      return shares + " at " + price;
+  }
+  static String send(int shares) {
+      return send(shares, 0);
+  }
+.
+ex members: Any number of arguments
+  def add(*numbers):
+      return sum(numbers)
+---
+  static int add(int... numbers) {  // numbers is an int[]
+      int sum = 0;
+      for (int n : numbers) sum += n;
+      return sum;
+  }
+.
+ex members: Return two things
+  def best():
+      return price, shares
+---
+  record Best(int price, int shares) {}
+  static Best best() {
+      return new Best(2500, 100);
+  }
+.
+! Overloaded methods must differ in their parameters. A different return type isn't enough.
+! `static` methods belong to the class and can't use its fields. Leave `static` out for methods that work on one object.
+! There are no named arguments. Order is everything, so check it when two parameters have the same type.
+see: Classes, Lambdas, Records
+
+# Exceptions
+py: try, except, finally, raise, with, assert, error, throw, catch, context manager, ValueError, KeyError
+say: `throw` is Python's `raise`, and `catch` is `except`.
+how: Exceptions that extend `RuntimeException` can be thrown anywhere. The others, such as `IOException`, are checked: each method must either catch them or say `throws IOException`.
+import: java.io.*, java.nio.file.*
+setup: int x = 5;
+> if (x < 0) throw new IllegalArgumentException("x must be positive"); | if x < 0: raise ValueError("x must be positive") | For a bad argument. | | x: 5
+> if (x == 0) throw new IllegalStateException("already closed"); | if x == 0: raise RuntimeError("already closed") | For a call that comes at the wrong time. | | x: 5
+> Objects.requireNonNull("a", "missing") | assert a is not None, "missing" | Throws straight away if it's `null`. | | a
+ex: try, except, finally
+  try:
+      n = int("abc")
+  except ValueError as e:
+      print(e)
+  finally:
+      print("always")
+---
+  try {
+      int n = Integer.parseInt("abc");
+  } catch (NumberFormatException e) {
+      System.out.println(e.getMessage());
+  } finally {
+      System.out.println("always");
+  }
+.
+ex members: with
+  with open("a.txt") as f:
+      print(f.readline())
+---
+  // Closes the file at the end, even after an error.
+  static void show() throws IOException {
+      try (var in = Files.newBufferedReader(Path.of("a.txt"))) {
+          System.out.println(in.readLine());
+      }
+  }
+.
+! Catch the exact type you expect. `catch (Exception e) {}` hides bugs you'd want to see.
+see: Files, Optional
+
+# Printing
+py: print, repr, debug, f-string, format, input
+say: `System.out.println` is `print`. It takes one value, so join several with `+`.
+setup: int x = 5; int[] a = {1, 2};
+> System.out.println("x is " + x); | print("x is", x) | Prints a line. In the game it appears in the console, next to the event that printed it.
+> System.out.print("no line break"); | print("no line break", end="") | Without going to a new line.
+> System.out.printf("%.2f%n", 2.5); | print(f"{2.5:.2f}") | With a pattern. `%n` is the line break.
+> System.out.println(Arrays.toString(a)); | print(a) | Arrays need `Arrays.toString`. Lists, maps, and records print well by themselves.
+see: Strings, Arrays
+
+= Text
+
+# Strings
+py: str, f-string, format, split, join, strip, replace, startswith, find, upper, lower, slice, len, in, String, isdigit, ord, chr
+say: Text, and Python's `str`. It can never change, so every method returns a new one.
+setup: String s = "Hello World";
+> s.length() | len(s) | How many characters. With parentheses, unlike an array. | O(1) | 11
+> s.charAt(0) | s[0] | One character, as a `char`. | O(1) | H
+> s.charAt(s.length() - 1) | s[-1] | The last character. | O(1) | d
+> s.substring(0, 5) | s[0:5] | From one position up to another. | O(n) | Hello
+> s.substring(6) | s[6:] | From a position to the end. | O(n) | World
+> s.equals("Hello World") | s == "Hello World" | Whether the text is the same. Never use `==`. | O(n) | true
+> s.contains("World") | "World" in s | Whether this text is somewhere inside. | O(n) | true
+> s.indexOf("World") | s.find("World") | Its position, or -1. | O(n) | 6
+> s.startsWith("Hell") | s.startswith("Hell") | There is `endsWith` too. | O(k) | true
+> s.toUpperCase() | s.upper() | `toLowerCase` is the other one. | O(n) | HELLO WORLD
+> "  hi ".strip() | "  hi ".strip() | Without the spaces around it. | O(n) | hi
+> s.replace("l", "L") | s.replace("l", "L") | Replaces every one. | O(n) | HeLLo WorLd
+> "a,b,c".split(",") | "a,b,c".split(",") | Cuts it into an array. | O(n) | [a, b, c]
+> String.join("-", List.of("a", "b")) | "-".join(["a", "b"]) | Joins a list of text. | O(n) | a-b
+> s + " " + 5 | f"{s} {5}" | Joins text and numbers. | O(n) | Hello World 5
+> String.format("%s costs %.2f", "ACME", 24.5) | f"{'ACME'} costs {24.5:.2f}" | `%s` is anything, `%d` a whole number, `%.2f` two decimals. | O(n) | ACME costs 24.50
+> String.valueOf(5) | str(5) | Anything to text. | O(n) | 5
+> "ab".repeat(3) | "ab" * 3 | Repeats it. | O(n) | ababab
+> s.isEmpty() | s == "" | Whether there are no characters. | O(1) | false
+> s.toCharArray().length | len(list(s)) | `toCharArray` gives a `char[]`, to loop over or sort. | O(n) | 11
+> Character.isDigit('7') | "7".isdigit() | There are `isLetter` and `isWhitespace` too. | O(1) | true
+> 'c' - 'a' | ord("c") - ord("a") | A `char` is also a number. | O(1) | 2
+> (char) ('a' + 2) | chr(ord("a") + 2) | And back to a character. | O(1) | c
+! `split` takes a pattern, and some characters mean something in it. Write `split("\\.")` for a dot and `split("\\|")` for a bar.
+! `'a'` is a `char` and `"a"` is a `String`. They're never equal.
+ret: String.length() | int |
+ret: String.charAt(int index) | char |
+ret: String.substring(int from, int to) | String | A new string. The old one never changes.
+ret: String.indexOf(String part) | int | The first position, or -1.
+ret: String.contains(CharSequence part) | boolean |
+ret: String.startsWith(String part) | boolean | `endsWith` too.
+ret: String.equals(Object other) | boolean |
+ret: String.compareTo(String other) | int | Negative if this one comes first.
+ret: String.split(String pattern) | String[] | An array, not a list.
+ret: String.strip() | String | A new string.
+ret: String.replace(CharSequence old, CharSequence with) | String | A new string.
+ret: String.toUpperCase() | String | A new string. `toLowerCase()` too.
+ret: String.toCharArray() | char[] |
+ret: String.formatted(Object... values) | String |
+ret: static String.valueOf(int value) | String |
+ret: static String.join(CharSequence between, CharSequence... parts) | String |
+see: StringBuilder, equals and hashCode, Printing
+
+# StringBuilder
+py: "".join, +=, string concatenation, reverse string, s[::-1]
+say: Text you can change. Use it to build text in a loop.
+how: `s += x` copies the whole text each time, so a loop with n steps is O(n²). A builder adds to an array with spare room, like `ArrayList`.
+cost: Add at the end | O(1)
+cost: Insert or delete elsewhere | O(n)
+setup: StringBuilder b = new StringBuilder("abc");
+> b.append("d"); | parts.append("d") | Adds anything at the end. | O(1) | b: abcd
+> b.toString() | "".join(parts) | The finished text. | O(n) | abc
+> b.reverse(); | s[::-1] | Turns it around. | O(n) | b: cba
+> b.setCharAt(0, 'x'); | parts[0] = "x" | Replaces one character. | O(1) | b: xbc
+> b.deleteCharAt(b.length() - 1); | parts.pop() | Removes one character. | O(1) at the end | b: ab
+> b.insert(0, "x"); | parts.insert(0, "x") | Adds at a position. | O(n) | b: xabc
+> b.setLength(0); | parts.clear() | Makes it empty. | O(1) | b: 
+ret: StringBuilder.append(String text) | StringBuilder | The same builder, so you can chain calls.
+ret: StringBuilder.insert(int index, String text) | StringBuilder | The same builder.
+ret: StringBuilder.reverse() | StringBuilder | The same builder, turned around.
+ret: StringBuilder.setLength(int length) | void |
+ret: StringBuilder.length() | int |
+ret: StringBuilder.toString() | String |
+see: Strings
+
+= Classes
+
+# Classes
+py: class, __init__, self, constructor, attribute, field, private, instance, object, this, __str__, new, @staticmethod
+say: Fields are declared at the top with their types. The constructor has the name of the class, and `this` is `self`.
+ex members: A class
+  class Account:
+      def __init__(self, owner):
+          self.owner = owner
+          self.cents = 0
+
+      def deposit(self, cents):
+          self.cents += cents
+---
+  class Account {
+      private final String owner;
+      private long cents = 0;
+
+      Account(String owner) {
+          this.owner = owner;
+      }
+
+      void deposit(long cents) {
+          this.cents += cents;
+      }
+
+      long cents() { return cents; }
+
+      @Override public String toString() {
+          return owner + " has " + cents;
+      }
+  }
+  static void main() {
+      Account a = new Account("Mia");
+      a.deposit(500);
+  }
+.
+ex members: Two constructors
+  def __init__(self, lot=1): ...
+---
+  class Buyer {
+      private final int lot;
+      Buyer(int lot) { this.lot = lot; }
+      Buyer() { this(1); }  // calls the other one
+  }
+.
+ex members: Constants and shared values
+  class Limits:
+      MAX = 100
+---
+  class Limits {
+      static final int MAX = 100;  // one for the whole class
+  }
+.
+! A field without `static` belongs to one object. With `static`, all objects share it, and that's rarely what you want for things that change.
+! In a constructor, `owner = owner;` does nothing. Write `this.owner = owner;`.
+! Once you write a constructor with parameters, `new Account()` stops working unless you write that one too.
+see: Records, Interfaces, Methods, equals and hashCode
+
+# Records
+py: dataclass, namedtuple, tuple, @dataclass(frozen=True), _replace, pair, return two values
+say: A small class that only holds values, like a frozen `dataclass`. Java writes the constructor, `equals`, `hashCode`, and `toString`.
+setup: record Point(int x, int y) {}
+setup: Point p = new Point(1, 2);
+> p.x() | p.x | Reads a value. With parentheses. | O(1) | 1
+> p | repr(p) | Prints itself. | O(1) | Point[x=1, y=2]
+> p.equals(new Point(1, 2)) | p == Point(1, 2) | Two records with equal values are equal, so they work as map keys. | O(1) | true
+> new Point(9, p.y()) | replace(p, x=9) | A record never changes. Make a new one with the difference. | O(1) | Point[x=9, y=2]
+ex: With a check and a method
+  @dataclass(frozen=True)
+  class Range:
+      low: int
+      high: int
+---
+  record Range(int low, int high) {
+      Range {  // runs before the values are stored
+          if (low > high) throw new IllegalArgumentException("low > high");
+      }
+      int size() { return high - low; }
+  }
+  System.out.println(new Range(2, 5).size());  // 3
+.
+! There are no tuples in Java. A record is the usual way to return two values or to use a pair as a key.
+see: Classes, equals and hashCode, HashMap
+
+# Enums
+py: Enum, enum.Enum, constants, auto, match, literal
+say: A type with a fixed list of values, like Python's `Enum`.
+setup: enum Color { RED, GREEN, BLUE }
+setup: Color c = Color.GREEN;
+> c == Color.GREEN | c is Color.GREEN | Each value exists once, so `==` is right here. | O(1) | true
+> c.name() | c.name | Its name as text. | O(1) | GREEN
+> Color.valueOf("RED") | Color["RED"] | From text to a value. Throws if there is none. | O(1) | RED
+> Color.values().length | len(Color) | `values()` is an array of all of them. | O(n) | 3
+> c.ordinal() | list(Color).index(c) | Its position in the list. | O(1) | 1
+> new EnumMap<Color, Integer>(Color.class) | {} | A small, fast map with an enum as the key. | O(1) | {}
+ex: Choose by value
+  match c:
+      case Color.RED: s = "stop"
+      case _: s = "go"
+---
+  String s = switch (c) {
+      case RED -> "stop";
+      case GREEN, BLUE -> "go";
+  };
+.
+! In a `switch` with `->` that gives a value, Java checks that you handled every one. Leave out `default` to keep that check.
+ret: Enum.name() | String |
+ret: Enum.ordinal() | int | Its position, starting at 0.
+see: Conditions, Records
+
+# Interfaces
+py: ABC, abstractmethod, Protocol, duck typing, inheritance, isinstance, super, abstract class, extends, implements, polymorphism, sealed
+say: A list of methods that a class promises to have. Code that only needs those methods can use any class that keeps the promise.
+ex members: Promise and keep it
+  class Shape(ABC):
+      @abstractmethod
+      def area(self): ...
+  class Square(Shape):
+      def __init__(self, side): self.side = side
+      def area(self): return self.side ** 2
+---
+  interface Shape {
+      double area();
+  }
+  record Square(double side) implements Shape {
+      public double area() { return side * side; }
+  }
+  static void main() {
+      List<Shape> shapes = List.of(new Square(2));
+      for (Shape s : shapes) System.out.println(s.area());
+  }
+.
+ex members: isinstance
+  if isinstance(o, str):
+      print(len(o))
+---
+  static void show(Object o) {
+      if (o instanceof String s) System.out.println(s.length());
+  }
+.
+ex members: A closed family
+  match event:
+      case Bought(n): return n
+      case Sold(n): return -n
+---
+  sealed interface Event {}  // only the types in this file
+  record Bought(int shares) implements Event {}
+  record Sold(int shares) implements Event {}
+
+  static int change(Event event) {
+      return switch (event) {
+          case Bought b -> b.shares();
+          case Sold s -> -s.shares();
+      };
+  }
+.
+ex members: Extend a class
+  class Child(Parent):
+      def __init__(self): super().__init__(5)
+---
+  class Parent {
+      protected final int size;
+      Parent(int size) { this.size = size; }
+  }
+  class Child extends Parent {
+      Child() { super(5); }
+  }
+.
+! Methods that keep an interface's promise must be `public`.
+! A class can implement many interfaces and extend only one class. Prefer interfaces.
+see: Classes, Lambdas, Comparable
+
+# Generics
+py: TypeVar, Generic, list[int], type hint, T, <>
+say: The type inside `<>` says what a class holds. You can write your own classes and methods that work for any type.
+ex members: Your own
+  class Box(Generic[T]):
+      def __init__(self, value: T): self.value = value
+---
+  class Box<T> {
+      private final T value;
+      Box(T value) { this.value = value; }
+      T get() { return value; }
+  }
+  static <T> T last(List<T> list) {
+      return list.get(list.size() - 1);
+  }
+  static void main() {
+      Box<String> box = new Box<>("hi");
+      String s = last(List.of("a", "b"));
+  }
+.
+! On the right side, `<>` is enough: `Map<String, Integer> d = new HashMap<>()`. Without it, `new HashMap()` turns the checks off.
+! It has to be an object type: `List<Integer>`, not `List<int>`.
+see: ArrayList, Classes
+
+= Functions and streams
+
+# Lambdas
+py: lambda, def, callable, function, map, functools.partial, first class function, Function, Supplier, Consumer, Predicate, method reference
+say: A small function without a name. `lambda x: x + 1` becomes `x -> x + 1`.
+how: Every lambda has the type of an interface with one method, and you call it by that method's name.
+import: java.util.function.*
+> Function<Integer, String> f = x -> "n" + x; System.out.println(f.apply(5)); | f = lambda x: "n" + str(x) | One value in, one out. Call it with `apply`.
+> BiFunction<Integer, Integer, Integer> f = (x, y) -> x + y; System.out.println(f.apply(1, 2)); | f = lambda x, y: x + y | Two values in, one out.
+> Predicate<Integer> f = x -> x > 3; System.out.println(f.test(5)); | f = lambda x: x > 3 | Answers true or false. Call it with `test`.
+> Consumer<String> f = x -> System.out.println(x); f.accept("hi"); | f = lambda x: print(x) | Takes a value and returns nothing. Call it with `accept`.
+> Supplier<List<String>> f = () -> new ArrayList<>(); System.out.println(f.get()); | f = lambda: [] | Makes a value from nothing. Call it with `get`.
+> Runnable f = () -> System.out.println("go"); f.run(); | f = lambda: print("go") | Nothing in, nothing out. Call it with `run`.
+> Function<String, Integer> f = String::length; System.out.println(f.apply("abc")); | f = len | `Type::method` is short for a lambda that only calls that method.
+ex: With several lines
+  def label(x):
+      if x < 0:
+          return "short"
+      return "long"
+---
+  Function<Integer, String> label = x -> {
+      if (x < 0) return "short";
+      return "long";
+  };
+.
+! A lambda can only use local variables that never change after they're set. Copy a changing one first, or use a field.
+see: Comparator, Streams, Interfaces
+
+# Streams
+py: list comprehension, map, filter, sum, any, all, generator, reduce, groupby, max, dict comprehension, itertools, sorted, collect
+say: A chain of steps over a collection, for what you'd write as a comprehension. A plain loop is just as good, and often easier to debug.
+how: Nothing happens until the last step asks for a result. Then each element goes through the whole chain, one at a time.
+import: java.util.stream.*
+setup: List<Integer> a = List.of(3, 1, 2);
+setup: List<String> words = List.of("fig", "apple", "pear");
+> a.stream().map(x -> x * 2).toList() | [x * 2 for x in a] | Changes every element. | O(n) | [6, 2, 4]
+> a.stream().filter(x -> x > 1).toList() | [x for x in a if x > 1] | Keeps those the test is true for. | O(n) | [3, 2]
+> a.stream().mapToInt(x -> x).sum() | sum(a) | Sums need `mapToInt`, `mapToLong`, or `mapToDouble` first. | O(n) | 6
+> a.stream().mapToInt(x -> x).average().orElse(0) | sum(a) / len(a) if a else 0 | The average, or 0 if there's nothing. | O(n) | 2.0
+> a.stream().anyMatch(x -> x > 2) | any(x > 2 for x in a) | Stops at the first one. | O(n) | true
+> a.stream().allMatch(x -> x > 2) | all(x > 2 for x in a) | Stops at the first that fails. | O(n) | false
+> a.stream().filter(x -> x > 1).count() | sum(1 for x in a if x > 1) | How many. | O(n) | 2
+> a.stream().sorted(Comparator.reverseOrder()).toList() | sorted(a, reverse=True) | A sorted copy. | O(n log n) | [3, 2, 1]
+> a.stream().max(Comparator.naturalOrder()).get() | max(a) | The largest. It comes as an `Optional`, in case there's nothing. | O(n) | 3
+> words.stream().filter(w -> w.length() > 3).findFirst().orElse(null) | next((w for w in words if len(w) > 3), None) | The first match, or `null`. | O(n) | apple
+> words.stream().collect(Collectors.joining(", ")) | ", ".join(words) | Joins text. | O(n) | fig, apple, pear
+> words.stream().collect(Collectors.toMap(w -> w, String::length, (x, y) -> x, TreeMap::new)) | {w: len(w) for w in words} | Makes a map. The third part decides what happens when a key comes twice. | O(n log n) | {apple=5, fig=3, pear=4}
+> words.stream().collect(Collectors.groupingBy(String::length)) | {n: list(g) for n, g in groupby(sorted(words, key=len), len)} | A map from each key to a list. | O(n) | {3=[fig], 4=[pear], 5=[apple]}
+> IntStream.range(0, 4).boxed().toList() | list(range(4)) | Numbers from 0 up to 4, without 4. | O(n) | [0, 1, 2, 3]
+> a.stream().reduce(1, (x, y) -> x * y) | reduce(lambda x, y: x * y, a, 1) | Combines everything into one value. | O(n) | 6
+! `toList()` gives a list that can't be changed. For one that can, wrap it: `new ArrayList<>(...)`.
+! A stream works once. Call `a.stream()` again for the next chain.
+ret: Stream.filter(Predicate test) | Stream<T> |
+ret: Stream.map(Function change) | Stream<R> |
+ret: Stream.mapToInt(ToIntFunction change) | IntStream |
+ret: Stream.sorted(Comparator order) | Stream<T> |
+ret: Stream.toList() | List<T> | It can never change.
+ret: Stream.count() | long | Not an `int`.
+ret: Stream.anyMatch(Predicate test) | boolean | `allMatch` and `noneMatch` too.
+ret: Stream.findFirst() | Optional<T> |
+ret: Stream.min(Comparator order) | Optional<T> | `max` too.
+ret: Stream.forEach(Consumer action) | void |
+ret: IntStream.sum() | int |
+ret: IntStream.max() | OptionalInt | `min()` too.
+ret: IntStream.average() | OptionalDouble |
+see: Lambdas, Loops, Optional
+
+# Optional
+py: None, Optional, next(..., None), default, is None
+say: A value that may be missing. Methods return it so you can't forget to check.
+setup: Optional<String> o = Optional.of("hi");
+setup: Optional<String> none = Optional.empty();
+> o.isPresent() | o is not None | Whether there's a value. | O(1) | true
+> none.isEmpty() | none is None | Whether there's none. | O(1) | true
+> o.get() | o | The value. Throws if there is none. | O(1) | hi
+> none.orElse("nobody") | none if none is not None else "nobody" | The value, or this. | O(1) | nobody
+> o.map(String::length).orElse(0) | len(o) if o is not None else 0 | Changes the value if there is one. | O(1) | 2
+> Optional.ofNullable(null).isPresent() | None is not None | Makes one from something that may be `null`. | O(1) | false
+ret: Optional.isPresent() | boolean |
+ret: Optional.get() | T | Throws if it's empty.
+ret: Optional.orElse(T other) | T | `other` if it's empty.
+ret: Optional.ifPresent(Consumer action) | void |
+see: Streams, Exceptions
+
+= Threads
+
+# Threads
+py: threading, Thread, start, join, ThreadPoolExecutor, concurrent.futures, Future, sleep, async, GIL, multiprocessing, ExecutorService
+say: Threads run code at the same time. Unlike in standard Python, they really do run at once, on different processor cores.
+import: java.util.concurrent.*
+ex: Start one and wait for it
+  t = threading.Thread(target=work)
+  t.start()
+  t.join()
+---
+  Thread t = new Thread(() -> System.out.println("working"));
+  t.start();
+  try {
+      t.join();  // waits until it has finished
+  } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+  }
+.
+ex: A pool of workers
+  with ThreadPoolExecutor(4) as pool:
+      f = pool.submit(lambda: 6 * 7)
+      print(f.result())
+---
+  try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+      Future<Integer> f = pool.submit(() -> 6 * 7);
+      System.out.println(f.get());  // waits for the answer
+  } catch (InterruptedException | ExecutionException e) {
+      throw new RuntimeException(e);
+  }
+.
+! `t.run()` doesn't start a thread. It runs the code right here. Call `t.start()`.
+! When a task in a pool throws, you don't hear about it until you call `get()` on its `Future`.
+! Any data that two threads touch, and at least one changes, needs protection. See Locks.
+ret: Thread.start() | void | It returns right away, while the thread runs.
+ret: Thread.join() | void | It returns when the thread has finished.
+ret: static Thread.sleep(long ms) | void |
+see: Locks, BlockingQueue, ConcurrentHashMap, Atomics
+
+# Locks
+py: Lock, with lock, RLock, synchronized, race condition, deadlock, Condition, volatile, thread safe
+say: Lets one thread at a time into a piece of code. `synchronized` is Python's `with lock:`.
+how: Every object can be a lock. A thread that reaches `synchronized` waits until no other thread holds that lock. It also makes sure that you see what the last thread changed.
+import: java.util.concurrent.locks.*
+ex members: synchronized
+  class Counter:
+      def __init__(self):
+          self.lock = threading.Lock()
+          self.n = 0
+      def add(self):
+          with self.lock:
+              self.n += 1
+---
+  class Counter {
+      private int n = 0;
+
+      synchronized void add() { n++; }      // the whole method
+      int get() {
+          synchronized (this) { return n; }  // or one block
+      }
+  }
+.
+ex members: A lock object
+  self.lock.acquire()
+  try: ...
+  finally: self.lock.release()
+---
+  class Counter2 {
+      private final Lock lock = new ReentrantLock();
+      private int n = 0;
+      void add() {
+          lock.lock();
+          try {
+              n++;
+          } finally {
+              lock.unlock();
+          }
+      }
+  }
+.
+ex members: volatile
+  self.stopped = True
+---
+  class Worker {
+      // Other threads see the change at once. Enough for a
+      // simple flag, and not enough for n++.
+      private volatile boolean stopped = false;
+      void stop() { stopped = true; }
+  }
+.
+! Reading needs the same lock as writing. Without it, a thread may keep seeing an old value.
+! Two threads that take two locks in opposite orders can wait for each other forever. Always take them in the same order.
+ret: ReentrantLock.lock() | void |
+ret: ReentrantLock.tryLock() | boolean | `true` if you got the lock.
+ret: ReentrantLock.unlock() | void |
+see: Threads, Atomics, ConcurrentHashMap
+
+# BlockingQueue
+py: queue.Queue, put, get, producer consumer, SimpleQueue, task_done, LinkedBlockingQueue
+say: A line between threads, like Python's `queue.Queue`. Taking from an empty one waits until something arrives.
+import: java.util.concurrent.*
+cost: put, take | O(1)
+setup: BlockingQueue<String> q = new LinkedBlockingQueue<>(List.of("a", "b"));
+> q.add("c"); | q.put_nowait("c") | Adds at the back, without waiting. | O(1) | q: [a, b, c]
+> q.poll() | q.get_nowait() | Takes the front, or `null` if it's empty. | O(1) | a
+> q.size() | q.qsize() | How many are waiting. | O(1) | 2
+> q.drainTo(new ArrayList<>()) | len([q.get() for _ in range(q.qsize())]) | Moves everything into another collection and returns how many. | O(n) | 2
+ex: Wait for the next one
+  item = q.get()
+  item = q.get(timeout=1)
+---
+  try {
+      String item = q.take();                       // waits
+      String next = q.poll(1, TimeUnit.SECONDS);    // waits, then null
+      q.put("d");                                   // waits if it's full
+  } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+  }
+.
+! It can't hold `null`. To tell a worker to stop, put in a special object you agreed on.
+! `new ArrayBlockingQueue<>(100)` has room for 100, and `put` waits when it's full. `new LinkedBlockingQueue<>()` has no limit.
+ret: BlockingQueue.put(E element) | void | Waits while the queue is full.
+ret: BlockingQueue.offer(E element) | boolean | `false` if the queue is full.
+ret: BlockingQueue.take() | E | Waits until there is one.
+ret: BlockingQueue.poll() | E | `null` if there's nothing right now.
+ret: BlockingQueue.poll(long time, TimeUnit unit) | E | `null` if nothing came in time.
+see: Threads, ArrayDeque
+
+# ConcurrentHashMap
+py: dict, thread safe dict, Lock, concurrent
+say: A `HashMap` that several threads can use at once, without one big lock.
+how: Threads that touch different buckets don't wait for each other, and reading never waits.
+import: java.util.concurrent.*
+draw: hash
+cost: get, put, remove, merge | O(1)
+setup: Map<String, Integer> d = new ConcurrentHashMap<>(Map.of("a", 1));
+> d.merge("a", 5, Integer::sum); | d["a"] = d.get("a", 0) + 5 | Reads, adds, and writes as one step. | O(1) | d: {a=6}
+> d.compute("a", (k, v) -> v == null ? 1 : v * 2); | d["a"] = 1 if d.get("a") is None else d["a"] * 2 | Any change as one step. | O(1) | d: {a=2}
+> d.putIfAbsent("a", 9) | d.setdefault("a", 9) | Stores it only if the key is new. Returns the old value, or `null`. | O(1) | 1
+> ConcurrentHashMap.newKeySet().add("x") | set() | A set that several threads can use. | O(1) | true
+! `d.put(k, d.get(k) + 1)` is two steps, and another thread can come in between. Use `merge` or `compute`.
+! It doesn't allow `null` as a key or a value.
+see: HashMap, Atomics, Locks
+
+# Atomics
+py: atomic, counter, Lock, thread safe counter, AtomicInteger, AtomicLong, compare and set
+say: A single number that several threads can change safely, without a lock.
+how: The processor can compare and replace a number in one step. If another thread got there first, it tries again with the new value.
+import: java.util.concurrent.atomic.*
+cost: Every operation | O(1)
+setup: AtomicLong n = new AtomicLong(5);
+> n.get() | n | Reads it. | O(1) | 5
+> n.incrementAndGet() | n + 1 | Adds 1 and returns the new value. | O(1) | 6
+> n.getAndIncrement() | n | Adds 1 and returns the old value. Good for ids. | O(1) | 5
+> n.addAndGet(10) | n + 10 | Adds and returns the new value. | O(1) | 15
+> n.set(0); | n = 0 | Replaces it. | O(1) | n: 0
+> n.compareAndSet(5, 9) | n == 5 | Sets it to 9 only if it's 5 now. Returns whether it did. | O(1) | true
+> n.updateAndGet(x -> Math.max(x, 8)) | max(n, 8) | Any change as one step. | O(1) | 8
+! Two atomics that have to agree with each other still need a lock. Each is safe alone, but not the pair.
+ret: AtomicInteger.get() | int |
+ret: AtomicInteger.set(int value) | void |
+ret: AtomicInteger.incrementAndGet() | int | The new value.
+ret: AtomicInteger.getAndIncrement() | int | The old value.
+ret: AtomicInteger.addAndGet(int amount) | int | The new value.
+ret: AtomicInteger.compareAndSet(int expected, int next) | boolean | `true` if it changed.
+see: Locks, ConcurrentHashMap
+
+= Files, time, and chance
+
+# Files
+py: open, read, write, readlines, append, Path, os.path, pathlib, with open, flush, mkdir
+say: `Path` is where a file is, and `Files` reads and writes it. Most methods throw `IOException`, which you have to catch or pass on.
+import: java.nio.file.*, java.io.*
+ex members: Read and write
+  text = open("a.txt").read()
+  lines = open("a.txt").read().splitlines()
+  open("a.txt", "w").write("hi\n")
+  open("a.txt", "a").write("more\n")
+---
+  static void all(Path file) throws IOException {
+      Files.writeString(file, "hi\n");
+      Files.writeString(file, "more\n", StandardOpenOption.APPEND);
+      String text = Files.readString(file);
+      List<String> lines = Files.readAllLines(file);
+  }
+.
+ex members: Keep a file open to add lines
+  f = open("log.txt", "a")
+  f.write("line\n")
+  f.flush()
+  f.close()
+---
+  static void log(Path file) throws IOException {
+      try (Writer out = Files.newBufferedWriter(file,
+              StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+          out.write("line\n");
+          out.flush();  // now it's really in the file
+      }
+  }
+.
+ex members: Folders
+  os.path.exists(p)
+  os.makedirs(p.parent, exist_ok=True)
+---
+  static void folder(Path file) throws IOException {
+      boolean there = Files.exists(file);
+      Files.createDirectories(file.getParent());
+      Path other = Path.of("data").resolve("a.txt");  // data/a.txt
+  }
+.
+! A buffered writer keeps text in memory until `flush` or `close`. If the program dies first, that text is gone.
+! `readAllLines` also returns a last line that has no line break after it, and you can't tell the difference.
+ret: static Files.readAllLines(Path file) | List<String> |
+ret: static Files.readString(Path file) | String |
+ret: static Files.writeString(Path file, CharSequence text, OpenOption... options) | Path | The same path.
+ret: static Files.exists(Path file, LinkOption... options) | boolean |
+see: Exceptions, Strings
+
+# Time and random
+py: time.time, perf_counter, random, randint, choice, shuffle, seed, sleep, datetime
+say: For measuring, use `System.nanoTime()`. For random numbers, make one `Random` and keep it.
+> long start = System.nanoTime(); long took = System.nanoTime() - start; | start = time.perf_counter_ns() | For measuring how long something takes. A µs is 1,000 of these.
+> System.currentTimeMillis() > 0 | time.time() * 1000 > 0 | Milliseconds since 1970. | | true
+> int n = new Random().nextInt(6); | n = random.randrange(6) | From 0 up to 6, without 6.
+> int n = new Random().nextInt(1, 7); | n = random.randint(1, 6) | From 1 up to 7, without 7.
+> double x = new Random().nextDouble(); | x = random.random() | Between 0 and 1.
+> new Random(42).nextInt(100) == new Random(42).nextInt(100) | random.Random(42).random() == random.Random(42).random() | The same seed gives the same numbers. | | true
+> List<Integer> a = new ArrayList<>(List.of(1, 2, 3)); Collections.shuffle(a); | random.shuffle(a) | Mixes a list.
+> Instant.parse("2026-01-01T00:00:00Z").plusSeconds(60) | datetime(2026, 1, 1) + timedelta(seconds=60) | A moment in time. It needs `import java.time.*;`. | | 2026-01-01T00:01:00Z
+ret: static System.nanoTime() | long | Only useful for measuring how much time has passed.
+ret: static System.currentTimeMillis() | long |
+ret: Random.nextInt(int limit) | int | From 0 up to, but not including, `limit`.
+see: Arrays, Collections helpers

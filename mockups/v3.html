@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchange: generic terminal</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/codemirror.css"><link rel="stylesheet" href="looks.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"></head>
+<body data-look="term" data-view="watch">
+<div class="switcher" role="toolbar" aria-label="Mockup controls"><span>Code version</span><div id="runs"></div><div id="views"></div></div>
+<main>
+  <section class="write" aria-label="Code">
+    <div class="brief"><h1 id="title"></h1><p>This is the exact code behind the run. Editing is off in this mockup.</p></div>
+    <div class="tabs"><b>Exchange.java</b><span>Order.java</span><span>Trade.java</span></div>
+    <div class="editor" id="editor"></div>
+    <div class="tests"><h2>Last run</h2><ul id="last"></ul></div>
+    <button class="compile" id="compile"><b>Compile</b><kbd>⌘↵</kbd></button>
+  </section>
+  <section class="floor" aria-label="Run">
+    <canvas id="wall" role="img"></canvas>
+    <div class="cols">
+      <div class="left" id="charts" tabindex="0" role="slider" aria-label="Moment in the run"></div>
+      <div class="right"><dl id="facts"></dl>
+        <div class="tabs2" role="tablist" id="tabs"></div><div id="panel" role="tabpanel"></div></div>
+    </div>
+    <div class="foot"><label>Compare with <select id="vs"></select></label><div class="ctl"><output id="clock"></output><button id="again">Replay</button><button id="back" class="main">Back to code</button></div></div>
+  </section>
+</main>
+<script src="vendor/codemirror.js"></script><script src="vendor/clike.js"></script><script src="runs.js"></script><script src="v3.js"></script></body></html>

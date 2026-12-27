@@ -1,0 +1,380 @@
+"use strict";
+/** Screens, saving, and progress. The editor is ide.js and the playback is market.js. */
+const $ = id => document.getElementById(id), body = document.body;
+const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const mac = /Mac/.test(navigator.platform), TOKEN = document.querySelector("meta[name=token]").content;
+const key = s => mac ? s.replaceAll("Mod+", "⌘").replaceAll("Shift+", "⇧").replaceAll("Alt+", "⌥").replaceAll("Enter", "↵") : s.replaceAll("Mod+", "Ctrl+");
+/** The picture that goes with a button's words. A "!" means the picture is enough, and the words become its label. */
+const ICONS = [[/^Compile/, "play"], [/^Back to the map|^All levels/, "map"], [/^Back/, "back"], [/^Menu/, "menu"], [/^Search/, "search"], [/^History/, "history"], [/^Start over/, "restart"], [/^Last run|^Result/, "chart"], [/^Open on|for business$/, "day"], [/^Open .*\.java$/, "file"], [/^Skip to end/, "!end"], [/^Pause/, "!pause"], [/^Play/, "!play"], [/^Replay/, "!replay"], [/^‹/, "!prev"], [/^›/, "!next"], [/^Step through/, "step"], [/^(The volatility desk|The exchange)$/, "swap"], [/atch it go/, "play"], [/hint/, "bulb"], [/^Show the solution/, "file"], [/^Keep working|^Make it/, "edit"], [/^Look around/, "search"], [/^(Close|Cancel|Done)$/, "close"], [/^Put them back/, "restart"], [/^Go to line|^First problem/, "go"], [/^(Start|Continue|Open again|Next|Keep watching|Restore|Quit$|Create)/, "go"]];
+function button(label, fn, cls = "key", extra = {}) { const b = el("button", {className: cls, onclick: fn, ...extra}); face(b, label); return b; }
+function face(b, label) {
+  const parts = [label].flat(), text = typeof parts[0] === "string" ? parts[0] : "", pic = b.classList.contains("key") && ICONS.find(([r]) => r.test(text))?.[1]; if (b.dataset.face === text && text) return; b.dataset.face = text;
+  if (pic?.[0] === "!") { b.classList.add("round"); b.replaceChildren(icon(pic.slice(1), 22), el("span", {className: "sr"}, text)); b.title = b.ariaLabel || text; return; }
+  if (pic) b.title ||= text; b.replaceChildren(...(pic ? [icon(pic), el("span", {className: "lab"}, parts[0]), ...parts.slice(1)] : parts));
+}
+
+let G, all = [], session = {}, level = null, docs = new Map(), ide, screen = "title", side = "Brief", busy = false, lastRun = null, steps = null, stepAt = 0, showing = "";
+const SETTINGS = {font: 15, volume: 0, speed: 1, pause: true, still: matchMedia("(prefers-reduced-motion:reduce)").matches, safe: false, open: false};
+
+// ---------------------------------------------------------------- talking to the game
+let offline = false;
+async function api(path, params = {}, text) {
+  const post = text !== undefined; let r;
+  try { r = await fetch("/api/" + path + "?" + new URLSearchParams(params), {method: post ? "POST" : "GET", body: post ? text : undefined, headers: {"X-Exchange-Token": TOKEN}}); }
+  catch { down(true); throw new Error("offline"); }
+  if (r.status === 403) { down(true); throw new Error("offline"); }
+  down(false); if (r.status === 409) throw Object.assign(new Error("conflict"), {conflict: await r.json()});
+  if (!r.ok) throw new Error(await r.text()); return r.json();
+}
+function down(v) { if (v === offline) return; offline = v; if (v) banner("The game has stopped. Open Exchange again, then reload this page. What you type is still kept.", [["Reload", () => location.reload()]]); else { banner(); for (const d of docs.values()) if (d.dirty) save(d); } }
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 3200); }
+function banner(text, actions = []) { const b = $("banner"); b.hidden = !text; if (text) b.replaceChildren(el("span", {}, text), ...actions.map(([l, f]) => button(l, f))); }
+
+// ---------------------------------------------------------------- saving
+const draftKey = d => "draft:" + d.folder + "/" + d.name;
+function changed(name, text) {
+  const d = docs.get(name); if (!d || d.readOnly || d.text === text) return; d.text = text; d.dirty = true; lastRun && (lastRun.old = true);
+  try { localStorage.setItem(draftKey(d), JSON.stringify({base: d.version, text})); } catch {}
+  clearTimeout(d.timer); d.timer = setTimeout(() => save(d), 500); saved();
+}
+/** Changes a file's text, whether or not it has been opened in the editor yet. */
+function put(name, text) { const d = docs.get(name); if (d.opened) ide.replace(name, text); changed(name, text); }
+function saved() { const s = $("saved"); if (s) s.textContent = [...docs.values()].some(d => d.dirty) ? "Saving…" : "Saved"; }
+function save(d) { clearTimeout(d.timer); return d.saving = (d.saving || Promise.resolve()).then(() => push(d)); }
+async function push(d) {
+  if (!d.dirty || d.conflict || d.readOnly) return !d.conflict; const text = d.text;
+  try { d.version = (await api("save", {folder: d.folder, file: d.name, base: d.version || ""}, text)).version; }
+  catch (e) { if (e.conflict) outside(d, e.conflict); return false; }
+  if (d.text === text) { d.dirty = false; localStorage.removeItem(draftKey(d)); } else return push(d); saved(); return true;
+}
+/** Someone else changed the file on disk. Ask only if there is unsaved typing to lose. */
+function outside(d, copy) {
+  if (copy.version === d.version || copy.code === d.text) { d.version = copy.version; d.dirty = d.text !== copy.code; return; }
+  if (!d.dirty) { d.version = copy.version; d.text = copy.code; put(d.name, copy.code); toast(d.name + ".java was updated from outside the game"); return; }
+  d.conflict = true; banner(d.name + ".java also changed outside the game.", [["Keep what's here", () => { d.conflict = false; d.version = copy.version; banner(); save(d); }], ["Use the other one", () => { d.conflict = false; d.dirty = false; d.version = copy.version; d.text = copy.code; put(d.name, copy.code); localStorage.removeItem(draftKey(d)); banner(); saved(); }]]);
+}
+async function saveAll() { const r = await Promise.all([...docs.values()].filter(d => d.dirty || d.saving).map(save)); return r.every(x => x !== false) && ![...docs.values()].some(d => d.dirty || d.conflict); }
+addEventListener("pagehide", () => { for (const d of docs.values()) if (d.dirty && !d.conflict) fetch("/api/save?" + new URLSearchParams({folder: d.folder, file: d.name, base: d.version || ""}), {method: "POST", body: d.text, keepalive: true, headers: {"X-Exchange-Token": TOKEN}}); });
+function remember() { clearTimeout(remember.t); remember.t = setTimeout(() => api("session", {}, JSON.stringify(session)).catch(() => {}), 300); }
+
+// ---------------------------------------------------------------- progress
+const passed = l => !!l.progress?.passed, medal = l => { const m = Object.values(l.progress?.best || {}).map(b => b.medal); return ["bronze", "silver", "gold"].find(x => m.includes(x)) && (m.every(x => x === "gold") ? "gold" : m.every(x => x === "gold" || x === "silver") ? "silver" : m.some(x => x) ? "bronze" : ""); };
+const vol = l => l.set.id[0] === "v", here = l => vol(l) === (session.campaign === "v"); // two campaigns, each with its own map and totals
+const optional = l => l.set.id === "jobs" || l.set.id === "daily", main = () => all.filter(l => !optional(l) && here(l)), unlocked = l => session.settings.open || l.set.id === "jobs" || passed(l) || l.index === 0 || passed(all[l.index - 1]) || all[l.index - 1].set.id === "jobs";
+const next = () => main().find(l => !passed(l)) || all.find(l => here(l) && !passed(l)) || main().at(-1);
+function campaign(v) { session.campaign = v ? "v" : ""; picked = null; remember(); }
+async function refresh() { const s = await api("state"); index(s); }
+function index(s) { G = s; all = s.sets.flatMap(x => x.levels.map(l => Object.assign(l, {set: x}))); all.forEach((l, i) => l.index = i); if (level) level = all.find(l => l.id === level.id); }
+
+// ---------------------------------------------------------------- screens
+function show(name) {
+  screen = name; body.dataset.screen = name; Market.active = name === "market"; Floor.active = name === "floor"; if (name !== "floor") Floor.pause(); $("toast").classList.remove("on");
+  if (name === "levels" || name === "title") Ask.away(true); else if (name === "code") Ask.away(false);
+  ({title, levels: map, floor: floorBar, code: codeBar, market: marketBar, settings: options})[name]?.(); if (name === "code") { wallCode(); setTimeout(() => { ide.refresh(); ide.focus(); }); }
+}
+function title() {
+  const v = session.campaign === "v", l = session.level && all.find(x => x.id === session.level && here(x) && !passed(x)) || next(), n = main().filter(passed).length, started = !!l.progress;
+  Led.big(v ? "VOLATILITY" : "EXCHANGE", n ? `${n} OF ${main().length} PASSED` : v ? "TRADE OPTIONS" : "BUILD THE MARKET", "plain");
+  $("campaign").textContent = v ? "Back to the exchange" : "The volatility desk"; $("campaign").onclick = () => { campaign(!v); title(); };
+  $("where").replaceChildren(n === main().length ? "Every level is done." : l.title, el("span", {}, n === main().length ? "Beat your own records whenever you like." : (started ? "You left off here, and your code is as you left it. " : "") + l.problem));
+  $("continue").firstChild.textContent = !n && !started ? "Start" : "Continue"; $("continue").onclick = () => toMap(l);
+  const story = [...$("where").childNodes], tell = {continue: story, campaign: v ? ["The exchange", el("span", {}, "Build a trading system in Java, from the first trade to the whole firm.")] : ["The volatility desk", el("span", {}, "A second campaign, with 15 levels. Run the desk of a fund that trades options.")], tosettings: ["Settings", el("span", {}, "Code size, sound, colors, panels, and keyboard shortcuts.")], quit: ["Quit", el("span", {}, "Everything is saved as you go.")]};
+  for (const id in tell) $(id).onfocus = $(id).onmouseenter = e => { if (e.type === "mouseenter") $(id).focus({preventScroll: true}); else { $("where").replaceChildren(...tell[id]); document.querySelectorAll("#title .item").forEach(b => b.classList.toggle("at", b.id === id)); } };
+  document.querySelectorAll("#title .item").forEach(b => b.classList.toggle("at", b.id === "continue"));
+  $("firm").replaceChildren(...[["levels passed", `${n} of ${main().length}`], ["a day from your firm", v ? 0 : firmMakes() && Floor.usd(firmMakes())], ["gold medals", all.filter(l => here(l) && medal(l) === "gold").length]].filter(([k, v]) => v || k === "levels passed").map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, String(v)))));
+  setTimeout(() => $("continue").focus());
+}
+/** From the menu to the map, with this level picked, so Enter opens it. */
+function toMap(l) { at = l.set.id; picked = l; aim = l; show("levels"); aim = null; setTimeout(() => $("about").querySelector(".key.hot")?.focus()); }
+/** From the map back to the level that is open. */
+function resume() { if (vol(level) !== (session.campaign === "v")) campaign(vol(level)); show("code"); }
+const mapBar = () => bar(level && button(["Back to " + level.title, el("kbd", {}, "esc")], resume), button("Menu", () => show("title")), button(session.campaign === "v" ? "The exchange" : "The volatility desk", () => { campaign(session.campaign !== "v"); map(); }), gap(), button(["Search", el("kbd", {}, key("Mod+P"))], palette));
+let picked, aim = null;
+/** Stations that can open, by set id. Empty until the game has been restarted after an update. */
+const shop = id => (G.floor || []).find(s => s.set === id), firmMakes = () => (G.floor || []).reduce((n, s) => n + Floor.makes(s), 0);
+const dayOf = {}; let at = null, demo = false, lastDay = {};
+/** The day to offer at a station: the first one it hasn't beaten yet. */
+const offered = s => dayOf[s.set] || Math.min(5, Floor.beaten(s) + 1), mayOpen = (s, d) => session.settings.open || d <= Floor.beaten(s) + 1;
+function firm() {
+  const nx = next(), cur = all.find(l => l.id === (level?.id || session.level) && here(l)); at ||= (cur || nx).set.id; const total = firmMakes(), sets = G.sets.filter(s => s.id[0] !== "v");
+  Led.text(total ? "Your firm makes" : "YOUR FIRM", total ? Floor.usd(total) : `${main().filter(passed).length}/${main().length}`, total ? "buy" : "plain");
+  const built = id => { const s = shop(id); return s ? !!s.level : id === "jobs" || id === "daily" || G.sets.find(x => x.id === id)?.levels.every(passed); }, box = $("map"); box.className = "firm";
+  box.replaceChildren(document.createElementNS("http://www.w3.org/2000/svg", "svg"), el("div", {className: "legend"}, el("h2", {}, "How an order moves through your firm"), el("p", {}, "Follow the arrows. The numbers are the order you build the stations in.")), ...sets.filter(s => Floor.AT[s.id]).map(s => {
+    const f = shop(s.id), n = s.levels.filter(passed).length, side = optional(s.levels[0]) , won = f ? Floor.beaten(f) : 0, name = f?.station || {jobs: "Clients", daily: "Daily market"}[s.id] || s.title;
+    const b = el("button", {className: "stop" + (side ? " small" : "") + (built(s.id) ? " on" : "") + (nx.set === s && !passed(nx) ? " next" : ""), onclick: () => { at = s.id; picked = null; stationPanel(); }}, el("i", {}, side ? s.id === "jobs" ? String(s.levels.length) : "+" : s.id), el("span", {}, name), won ? el("b", {}, Floor.usd(Floor.makes(f))) : el("small", {}, side ? s.id === "jobs" ? `${n} of ${s.levels.length} jobs` : "" : f?.level ? "Ready to open" : `${n} of ${s.levels.length} levels`), f?.level && el("span", {className: "pips", title: `${won} of 5 days beaten`}, Floor.DAYS.map((d, i) => el("i", {className: i < won ? "won" : f.best[i + 1] <= 0 ? "lost" : ""}))));
+    b.dataset.set = s.id; b.style.left = Floor.AT[s.id][0] * 100 + "%"; b.style.top = Floor.AT[s.id][1] * 100 + "%"; return b; }));
+  const lines = () => { if (box.className === "firm" && box.clientWidth) Floor.drawLines(box, id => built(String(id)), id => { const s = shop(String(id === "jobs" ? 7 : id)); return s ? Floor.beaten(s) : 0; }, session.settings.still); }; lines(); firm.watch ||= new ResizeObserver(() => firm.lines()); firm.lines = lines; firm.watch.observe(box);
+  stationPanel(); mapBar();
+}
+/** Beside the map: the station's levels, and its week. */
+function stationPanel() {
+  const s = G.sets.find(x => x.id === at), f = shop(at), nx = s.levels.find(l => !passed(l)); picked = s.levels.includes(picked) ? picked : s.levels.find(l => l.id === session.level && !passed(l)) || nx || null; document.querySelectorAll(".stop").forEach(b => b.setAttribute("aria-current", b.dataset.set === at));
+  const row = l => { const best = Object.entries(l.progress?.best || {}), sel = picked === l; return el("li", {className: passed(l) ? "done" : l === nx ? "next" : ""}, el("button", {className: "row1", ariaExpanded: String(sel), ondblclick: () => open(l), onclick: () => { picked = sel ? null : l; const y = $("about").scrollTop; stationPanel(); $("about").scrollTop = y; }}, el("i", {}, l.id.replace("job-", "")), el("span", {}, l.title), medal(l) ? el("span", {className: "medal " + medal(l), title: medal(l) + " medal"}) : el("small", {className: "dim"}, passed(l) ? "Passed" : "")),
+    sel && el("div", {className: "more"}, el("p", {}, l.problem), el("div", {className: "skills"}, l.skills.map(k => el("span", {}, k))), best.length > 0 && el("div", {}, best.map(([n, b]) => el("div", {className: "best"}, n, el("b", {}, Market.fmt[b.unit || "number"](b.value), b.medal && el("span", {className: "dot " + b.medal, title: b.medal}))))), unlocked(l) ? button(passed(l) ? "Open again" : l.progress ? "Continue" : "Start", () => open(l), f?.level && passed(l) ? "key" : "key hot") : el("p", {className: "dim"}, `Finish ${all[l.index - 1].title} first, or unlock every level in Settings.`))); };
+  const list = el("ul", {className: "steps"}, s.levels.map(row)), week = f && [el("h2", {}, f.level ? "Open for business: " + f.title.toLowerCase() : f.title), el("p", {}, f.about), f.level && el("div", {className: "week", role: "group", ariaLabel: "Day"}, Floor.DAYS.map((d, i) => { const v = f.best[i + 1], b = button([d.slice(0, 3), el("b", {}, v == null ? "–" : Floor.short(v))], () => { dayOf[f.set] = i + 1; stationPanel(); }, v > 0 ? "won" : v != null ? "lost" : "", {disabled: !mayOpen(f, i + 1), title: mayOpen(f, i + 1) ? v == null ? d : `${d}, best ${Floor.usd(v)}` : `Make money on ${Floor.DAYS[i - 1]} first`}); b.setAttribute("aria-pressed", offered(f) === i + 1); return b; })), f.level && el("small", {className: "why"}, f.days[offered(f) - 1]),
+    el("div", {className: "row"}, f.level ? button("Open on " + Floor.DAYS[offered(f) - 1], () => business(f.set, offered(f)), "key hot") : [button("Watch it go wrong", () => business(f.set, f.struggleDay, "weak"), "key wrong"), button("Watch it go well", () => business(f.set, f.struggleDay, "good"), "key well")]), !f.level && el("small", {className: "why"}, `Pass ${all.find(l => l.id === f.needs).title} and this runs on your own ${f.file} class.`)];
+  $("about").replaceChildren(...[el("h1", {}, f?.station || (at === "jobs" ? "Clients" : s.title)), el("p", {}, s.about), ...(f?.level ? [...week, el("hr"), el("h2", {}, "Levels"), list] : [list, ...(week ? [el("hr"), ...week] : [])])].flat().filter(Boolean)); $("about").scrollTop = 0;
+}
+
+// ---------------------------------------------------------------- open for business
+/** isDemo is "good" or "weak" for one of the game's own versions. */
+let fromCode = false;
+/** Back to where the day was opened from. */
+const leaveFloor = () => show(fromCode && level ? "code" : "levels");
+async function business(set, day, isDemo = "") {
+  if (busy) return; if (docs.size && !await saveAll()) { show("code"); return; } busy = true; demo = isDemo; body.classList.add("busy"); Led.text("Opening", Floor.DAYS[day - 1]);
+  try {
+    const s = shop(set), old = {...s.best}, r = await api("floor", {set, day, demo: isDemo}, "");
+    if (r.status === "compile") { await open(all.find(l => l.id === s.level)); lastRun = r; r.level = level.id; problems(r.errors); ide.setErrors(r.errors); Sound.play("error"); toast("Your code has to compile before the station can open."); const e = r.errors[0]; busy = false; codeBar(); wallCode(); if (e.line) jump(e.file, e.line, e.col); return; }
+    await refresh(); if (!isDemo) dayOf[set] = day;
+    if (r.status !== "ran") { stopped(set, day, r.problem); return; }
+    r.set = set; r.day = day; r.old = old; r.demo = isDemo; r.shown = false; const k = set + "-" + day; r.before = lastDay[k]; if (!isDemo) lastDay[k] = r; $("fday").textContent = `${s.station}, ${Floor.DAYS[day - 1]}` + (isDemo ? isDemo === "weak" ? ", a weak version" : ", a good version" : ""); $("ppipe").hidden = !r.queues.length && !r.view; Panes.lay("floor"); if (screen !== "floor") fromCode = screen === "code"; Floor.load(r); show("floor");
+  } catch (e) { if (e.message !== "offline") toast(e.message); if (screen === "levels") map(); else if (screen === "code") wallCode(); }
+  finally { busy = false; body.classList.remove("busy"); if (screen === "code") codeBar(); }
+}
+/** The player's code threw or never finished, so there is no day to show. */
+function stopped(set, day, p) {
+  const s = shop(set), d = $("dialog"), l = all.find(x => x.id === s.level); Sound.play("wrong"); Led.text("CLOSED", Floor.DAYS[day - 1], "bad"); d.className = ""; const go = async () => { d.close(); await open(l); if (p.line) jump(p.file, p.line); };
+  d.replaceChildren(el("h1", {}, `${s.station} had to close on ${Floor.DAYS[day - 1]}`), el("p", {}, p.message + (p.line ? `, at ${p.file} line ${p.line}.` : p.message.endsWith(".") ? "" : ".")), el("p", {}, p.explain || ""), el("div", {className: "row"}, button(p.line ? "Go to line " + p.line : "Open " + s.file + ".java", go, "key hot"), button("Close", () => { d.close(); if (screen === "levels") map(); }))); d.showModal();
+}
+function floorBar() {
+  const r = Floor.result; bar(button([fromCode && level ? "Back to code" : "Back to the map", el("kbd", {}, "esc")], leaveFloor, "key"), !r.demo && button("Open " + shop(r.set).file + ".java", () => toCode(r), "key"), button("Pause", () => Floor.toggle(), "key", {id: "fplay"}), button(Floor.speed + "×", () => { Floor.speed = {1: 2, 2: 4, 4: 1}[Floor.speed]; $("fspeed").textContent = Floor.speed + "×"; }, "key", {id: "fspeed", ariaLabel: "Playback speed"}), r.view?.orders && button("‹", () => Floor.step(-1), "key", {ariaLabel: "Previous order"}), r.view?.orders && button("›", () => Floor.step(1), "key", {ariaLabel: "Next order"}), button("Skip to end", () => Floor.finish(), "key optional", {id: "fskip"}), Floor.over && button("Result", () => report(r)), gap(), el("p", {}, r.clock)); floorState();
+}
+function floorState() { const p = $("fplay"); if (!p) return; p.removeAttribute("aria-label"); face(p, Floor.over ? "Replay" : Floor.on ? "Pause" : "Play"); $("fskip").hidden = Floor.over; }
+Floor.changed = floorState;
+Floor.done = r => { if (screen !== "floor") return; floorBar(); if (!r.shown) { r.shown = true; Sound.play(r.profit > 0 ? "pass" : "wrong"); setTimeout(() => { if (screen === "floor" && Floor.result === r && Floor.over) report(r); }, 900); } };
+async function toCode(r) { const s = shop(r.set), l = all.find(x => x.id === s.level); await open(l); if (docs.has(s.file)) openFile(s.file); session.business = {set: r.set, day: r.day}; codeBar(); }
+function report(r) {
+  const d = $("dialog"), s = shop(r.set), won = r.profit > 0, day = Floor.DAYS[r.day - 1], old = r.before, record = !r.demo && won && r.day > Floor.beaten({best: r.old}), first = record && r.day === Floor.beaten(s);
+  const names = r.numbers.map(n => n[0]), was = n => old?.numbers.find(x => x[0] === n)?.[1] ?? "", red = v => { const c = el("td", {}, Floor.usd(v)); if (v < 0) c.className = "bad"; return c; };
+  d.className = ""; d.replaceChildren(...[el("h1", {}, `${day}: ${r.demo ? "it" : "you"} ${won ? "made" : "lost"} ${Floor.usd(Math.abs(r.profit))}`), el("p", {}, r.verdict),
+    el("table", {className: "sum"}, old && el("tr", {}, el("th"), el("th", {}, "Last time"), el("th", {}, "This time")) || "", el("tr", {}, el("td", {}, "Made"), old ? red(old.profit) : "", red(r.profit)), names.map(n => el("tr", {}, el("td", {}, n), old ? el("td", {}, was(n)) : "", el("td", {}, r.numbers.find(x => x[0] === n)[1])))),
+    r.demo ? el("p", {}, `${r.demo === "weak" ? "This was a weak version of the class, made to show what can go wrong" : "This was the game's own version"}, so it doesn't count.${s.level ? "" : ` Yours opens once you pass ${all.find(l => l.id === s.needs).title}.`}`) : first && r.day === 5 ? el("p", {}, `${s.station} has beaten the whole week. Your firm makes ${Floor.usd(firmMakes())} a day.`) : first ? el("p", {}, `${Floor.DAYS[r.day]} is open now. ${s.days[r.day]}`) : "",
+    el("div", {className: "row"}, r.demo ? [button(r.demo === "weak" ? "Now watch it go well" : "Now watch it go wrong", () => { d.close(); business(r.set, s.struggleDay, r.demo === "weak" ? "good" : "weak"); }, "key hot"), button("Back to the map", () => { d.close(); show("levels"); })] : won && r.day < 5 ? button("Open on " + Floor.DAYS[r.day], () => { d.close(); business(r.set, r.day + 1); }, "key hot") : won ? button("Back to the map", () => { d.close(); show("levels"); }, "key hot") : button(`Open ${s.file}.java`, () => { d.close(); toCode(r); }, "key hot"), button("Look around", () => d.close()), !r.demo && (!won || r.day < 5) && button("Back to the map", () => { d.close(); show("levels"); }))].filter(Boolean)); d.showModal(); d.querySelector(".hot")?.focus();
+}
+function map() {
+  if (session.campaign !== "v") { firm(); return; } $("map").className = "";
+  picked = aim || all.find(l => l.id === (level?.id || session.level) && here(l)) || next(); const nx = next(); Led.text("VOLATILITY DESK", `${main().filter(passed).length}/${main().length}`);
+  $("map").replaceChildren(...G.sets.filter(s => (s.id[0] === "v") === (session.campaign === "v")).map(s => el("section", {className: "set"}, el("div", {}, el("h2", {}, s.title), el("p", {}, s.about)), el("div", {className: "pads"}, s.levels.map((l, i) => { const b = el("button", {className: "pad" + (passed(l) ? " done" : l === nx ? " next" : unlocked(l) ? "" : " locked"), onclick: () => { if (picked === l) open(l); else { picked = l; about(); } }, ondblclick: () => open(l), onfocus: () => { picked = l; about(); }}, el("i", {}, l.id.replace("job-", "")), l.title, medal(l) && el("span", {className: "medal " + medal(l), title: medal(l) + " medal"})); b.dataset.id = l.id; return b; })))));
+  about(); mapBar(); $("map").querySelector(`[data-id="${picked.id}"]`)?.scrollIntoView({block: "center"});
+}
+function about() {
+  const l = picked, best = Object.entries(l.progress?.best || {}); document.querySelectorAll(".pad").forEach(p => p.setAttribute("aria-current", p.dataset.id === l.id));
+  $("about").replaceChildren(...[el("h1", {}, l.title), el("p", {className: "lead"}, l.problem), el("h3", {}, "Java you'll practice"), el("div", {className: "skills"}, l.skills.map(s => el("span", {}, s))),
+    best.length > 0 && el("div", {}, best.map(([n, b]) => el("div", {className: "best"}, n, el("b", {}, Market.fmt[b.unit || "number"](b.value), b.medal && el("span", {className: "dot " + b.medal, title: b.medal}))))),
+    el("p", {className: "dim"}, passed(l) ? `Passed. ${l.progress.runs} run${l.progress.runs === 1 ? "" : "s"}.` : unlocked(l) ? "" : `Finish ${all[l.index - 1].title} first, or unlock every level in Settings.`),
+    unlocked(l) && button(passed(l) ? "Open again" : l.progress ? "Continue" : "Start", () => open(l), "key hot")].filter(Boolean));
+}
+const gap = () => el("span", {className: "gap"});
+function bar(...k) { $("bar").replaceChildren(...k.filter(Boolean)); }
+
+// ---------------------------------------------------------------- code
+async function open(l) {
+  if (!unlocked(l)) { toast("Finish the level before it first"); return; } if (docs.size && !await saveAll()) { show("code"); return; }
+  let r; try { r = await api("enter", {level: l.id}, ""); } catch { return; }
+  const same = level && level.folder === l.folder; if (level?.id !== l.id) { Ask.unload(); lastRun = null; steps = null; side = "Brief"; problems([]); } level = l; session.campaign = vol(l) ? "v" : ""; if (!same) { for (const n of docs.keys()) ide.close(n); docs.clear(); }
+  // A class the game lends is a read-only list of its methods. The player's own unfinished file stays on disk, out of the way.
+  for (const d of [...docs.values()]) if (d.lent || d.name in r.lent) { ide.close(d.name); docs.delete(d.name); }
+  for (const [n, text] of Object.entries(r.lent)) docs.set(n, {name: n, folder: "", text, readOnly: true, lent: true});
+  for (const f of r.files) { if (f.name in r.lent) continue; const d = {name: f.name, folder: r.folder, text: f.code, version: f.version}; const old = docs.get(f.name); if (old) { old.version = f.version; if (old.text !== f.code) { old.text = f.code; put(f.name, f.code); } continue; }
+    docs.set(f.name, d); try { const s = JSON.parse(localStorage.getItem(draftKey(d)) || "null"); if (s && s.text !== d.text) { if (s.base === d.version) { d.text = s.text; d.dirty = true; } else outsideLater.push([d, s]); } } catch {} }
+  references(); const back = session.level === l.id; session.level = l.id; remember(); const c = session.cursor?.[l.folder]; openFile(back && docs.has(c?.file) && l.files.includes(c.file) ? c.file : l.files[0]); for (const d of docs.values()) if (d.dirty) save(d);
+  show("code"); if (r.notes.length) toast(r.notes.join(" ")); for (const [d, s] of outsideLater.splice(0)) recover(d, s);
+}
+const outsideLater = [];
+function recover(d, s) { banner(`There is unsaved typing for ${d.name}.java from before the file last changed.`, [["Use it", () => { put(d.name, s.text); banner(); }], ["Drop it", () => { localStorage.removeItem(draftKey(d)); banner(); }]]); }
+function openFile(name, readOnlyText) {
+  if (readOnlyText !== undefined && !docs.has(name)) docs.set(name, {name, folder: "", text: plainType(readOnlyText), readOnly: true}); const d = docs.get(name); if (!d) return;
+  showing = name; d.opened = true; ide.open(name, d.text, {readOnly: !!d.readOnly}); if (!d.readOnly) { (session.cursor ||= {})[d.folder] = {file: name}; remember(); } tabs();
+}
+/** A type from the game without its package and import lines. Only the start is cut, so offsets shift by one amount. */
+const plainType = t => t.replace(/^package [^\n]*\n\s*(import [^\n]*\n\s*)*/, "");
+/** Opens a read-only tab for every type the level mentions, and every type those use. */
+function references() {
+  const quoted = ((vol(level) ? level.brief.replace(/```[\s\S]*?```/g, "") : level.brief).match(/`[^`]+`|^## .*$/gm) || []).join("\n"), code = t => t.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+  const found = new Set(), look = t => { for (const n of Object.keys(G.types)) if (!found.has(n) && new RegExp("\\b" + n + "\\b").test(t)) { found.add(n); look(code(G.types[n])); } };
+  look(quoted); for (const f of level.files) look(code(docs.get(f)?.text || ""));
+  for (const d of [...docs.values()]) if (d.readOnly && !d.lent && !found.has(d.name)) { ide.close(d.name); docs.delete(d.name); }
+  for (const n of found) if (!docs.has(n)) docs.set(n, {name: n, folder: "", text: plainType(G.types[n]), readOnly: true});
+}
+let more = false;
+function tabs() {
+  const bad = new Set((lastRun?.errors || []).map(e => e.file.replace(".java", ""))), order = level.files, all = [...docs.values()], refs = all.filter(d => d.readOnly).sort((a, b) => !!b.lent - !!a.lent);
+  // Classes from other levels wait behind a button. The player's own helper classes are compiled with every level, so they stay.
+  const other = d => !order.includes(d.name) && G.sets.some(s => s.levels.some(l => l.folder === d.folder && l.files.includes(d.name))), mine = all.filter(d => !d.readOnly); mine.sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99));
+  const tab = d => { const b = el("button", {role: "tab", className: d.readOnly ? "ref" : bad.has(d.name) ? "err" : "", onclick: () => { openFile(d.name); ide.focus(); }, title: d.lent ? "Lent by the game. You can see its methods, and you write it in another level" : d.readOnly ? "Reference. Part of the game, so it can't be edited" : ""}, d.name + ".java"); b.setAttribute("aria-selected", d.name === showing); return b; };
+  const own = mine.filter(d => !other(d)), rest = mine.filter(other), box = $("files"), many = el("button", {className: "add", title: "Files that don't fit here", onclick: () => { more = !more; tabs(); }}), label = refs.length > 0 && el("span", {className: "reflabel"}, "Reference"), make = d => Object.assign(tab(d), {file: d});
+  const a = own.map(make), b = rest.map(make), c = refs.map(make); box.replaceChildren(...[...a, ...b, el("button", {className: "add", onclick: newFile, title: "New class"}, "+ New class"), label, ...c, many].filter(Boolean));
+  // Everything shows if it fits in one row. If not, references go first, then classes from other levels, and the open file always stays.
+  const fits = () => { const k = [...box.children].filter(e => !e.hidden); return k.reduce((w, e) => w + e.offsetWidth + 2, 20) <= box.clientWidth; }, spare = [...c.reverse(), ...b.reverse()].filter(e => e.file.name !== showing); let gone = 0; many.hidden = true;
+  if (box.clientWidth && !fits()) { many.hidden = false; many.textContent = "Fewer"; if (!more) for (const e of spare) { e.hidden = true; many.textContent = `+${++gone} more`; if (label && c.every(x => x.hidden)) label.hidden = true; if (fits()) break; } if (!gone && !more) many.hidden = true; }
+  $("editor").classList.toggle("ref", !!docs.get(showing)?.readOnly); $("files").querySelector("[aria-selected=true]")?.scrollIntoView({block: "nearest", inline: "nearest"});
+}
+function newFile() { ask("New class", "It's compiled with every level that uses this folder.", "Name, such as PriceBook", async n => { n = n.trim().replace(/\.java$/, ""); if (!/^[A-Z]\w{0,60}$/.test(n)) return "Class names start with a capital letter and use only letters and numbers."; if (docs.has(n) || n in G.types) return "There is already a class with that name."; const text = `import desk.*;\nimport java.util.*;\n\npublic class ${n} {\n\n}\n`, r = await api("save", {folder: level.folder, file: n}, text); docs.set(n, {name: n, folder: level.folder, text, version: r.version}); openFile(n); ide.focus(); }); }
+function wallCode() { if (steps) Led.text("STEP " + (stepAt + 1), "OF " + steps.steps.length, "fact"); else if (busy) Led.text("COMPILING", "", "plain"); else if (lastRun?.errors?.length) Led.text(lastRun.errors.length + (lastRun.errors.length === 1 ? " ERROR" : " ERRORS"), level.id.toUpperCase(), "bad"); else Led.text(level.title, level.id.replace("job-", "JOB "), passed(level) ? "buy" : "plain"); }
+function codeBar() {
+  sidebar(); tabs(); const s = el("p", {id: "saved"}, "Saved"), station = (G.floor || []).find(f => f.level && f.levels.includes(level.id));
+  bar(button(["Compile", el("kbd", {}, key("Mod+Enter"))], run, "key hot run", {id: "run"}), lastRun?.events?.length && button("Last run", () => { show("market"); }), station && button("Open on " + Floor.DAYS[(session.business?.set === station.set ? session.business.day : offered(station)) - 1], () => business(station.set, session.business?.set === station.set ? session.business.day : offered(station)), "key", {title: "Run your class at its station"}), s, gap(), button("History", history, "key optional"), button("Start over", startOver, "key optional"), button(["Search", el("kbd", {}, key("Mod+P"))], palette), button("All levels", () => toMap(level))); saved(); if (busy) $("run").disabled = true;
+}
+const inline = t => t.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map(x => x[0] === "`" ? el("code", {}, x.slice(1, -1)) : x.startsWith("**") ? el("b", {}, inline(x.slice(2, -2))) : x);
+/** Brief text: "## " headings, "- " and "1. " lists, ```example blocks, and paragraphs. */
+function rich(t) {
+  const out = []; let list = null, para = null, ex = null, table = null, gapped = true;
+  for (const raw of t.trim().split("\n")) {
+    const line = raw.trim(), item = line.match(/^(- |\d+\. )(.*)/);
+    if (ex) { if (line === "```") ex = null; else if (line) { if (gapped) ex.append(el("li")); const li = ex.lastChild, last = li.lastChild, more = /^ {3}/.test(raw) && (last?.tagName === "CODE" ? last : last?.querySelector?.(":scope > code")); if (more) more.append("\n" + raw.trimEnd()); else li.append(line.startsWith("=> ") ? el("div", {className: "gives"}, "returns ", el("code", {}, line.slice(3))) : gapped || /^\w+\(.*\)$/.test(line) ? el("code", {className: "call"}, line) : el("p", {}, inline(line))); } gapped = !line; continue; }
+    if (line === "```example") { out.push(ex = el("ol", {className: "example"})); list = para = null; gapped = true; }
+    else if (!line) { para = null; list = null; table = null; }
+    else if (line[0] === "|") { const cells = line.slice(1, -1).split("|").map(c => c.trim()); if (cells.every(c => /^-+$/.test(c))) continue; const head = !table; if (head) out.push(table = el("table", {className: "cases"})); table.append(el("tr", {}, cells.map(c => el(head ? "th" : "td", {}, inline(c))))); }
+    else if (line.startsWith("## ")) { out.push(el("h2", {}, inline(line.slice(3)))); list = para = null; }
+    else if (item) { const tag = item[1] === "- " ? "UL" : "OL"; if (list?.tagName !== tag) out.push(list = el(tag)); list.append(el("li", {}, inline(item[2]))); para = null; }
+    else if (list && /^\s/.test(raw)) list.lastChild.append(" ", ...inline(line));
+    else { list = null; if (para) para.append(" ", ...inline(line)); else out.push(para = el("p", {}, inline(line))); }
+  }
+  return out;
+}
+function sidebar() {
+  const names = steps ? ["Step through", "Java book", G.assistant && "Ask"] : ["Brief", "Hints", level.phrasebook.length && "Python to Java", "Java book", G.assistant && "Ask", lastRun && !lastRun.errors && "Results"].filter(Boolean); if (!names.includes(side)) side = names[0]; $("sidebody").classList.toggle("talking", side === "Ask");
+  $("sidetabs").replaceChildren(...names.map(n => { const b = el("button", {role: "tab", onclick: () => { side = n; sidebar(); }}, n); b.title = {"Java book": key("Mod+B"), Ask: key("Mod+J")}[n] || ""; b.setAttribute("aria-selected", n === side); return b; }));
+  const seen = (session.hints ||= {})[level.id] || 0, box = $("sidebody"); Book.leave(); if (side === "Java book") { box.replaceChildren(Book.root); Book.back(); return; }
+  if (side === "Ask") { if (!Ask.root.isConnected) box.replaceChildren(Ask.root); Ask.open(); return; }
+  const make = {
+    "Brief": () => [el("h1", {}, level.title), ...rich(level.brief)],
+    "Hints": () => [el("p", {className: "quiet"}, "Take one at a time. Each gives away a little more."), ...level.hints.slice(0, seen).map(h => el("div", {className: "hint"}, inline(h))), seen < level.hints.length ? button(seen ? "Another hint" : "Show the first hint", () => { session.hints[level.id] = seen + 1; remember(); sidebar(); }) : button("Show the solution", solution)],
+    "Python to Java": () => [el("table", {}, level.phrasebook.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b))))],
+    "Results": () => [el("h1", {}, lastRun.passed ? "Passed" : "Not yet"), ...goals(lastRun), problemText(lastRun.problem), ...scores(lastRun)],
+    "Step through": stepPanel,
+  }; box.replaceChildren(...make[side]().flat().filter(Boolean)); box.scrollTop = 0;
+}
+/** Opens the Ask tab with the cursor in it. */
+function question() { if (!level || !G.assistant) return; if (screen !== "code") show("code"); side = "Ask"; sidebar(); Ask.focus(); }
+/** Opens the Java book beside the code, at the word under the cursor or the selected text if there is one. */
+function book(word) {
+  if (!level) return; if (screen !== "code") show("code"); const cm = ide.cm;
+  if (word === undefined && cm.hasFocus()) { const w = cm.findWordAt(cm.getCursor()); word = (cm.getSelection() || cm.getRange(w.anchor, w.head)).trim(); if (!/^\w[^\n]{1,40}$/.test(word)) word = ""; }
+  side = "Java book"; sidebar(); Book.look(word);
+}
+const goals = r => r.goals.map(g => el("div", {className: "goal" + (g.ok ? "" : " no")}, el("i"), el("span", {}, g.name, !g.ok && el("small", {}, g.detail))));
+const problemText = p => p && el("div", {className: "goal no"}, el("i"), el("span", {}, p.message, p.line && !docs.get(p.file.replace(".java", ""))?.lent ? button("Go to line " + p.line, () => { show("code"); jump(p.file, p.line); }, "key") : "", el("small", {}, p.explain)));
+// Medals are only for code that works.
+const scores = r => r.scores.map(s => { const m = {"": 0, bronze: 1, silver: 2, gold: 3}[s.medal], f = Market.fmt[s.unit]; if (!r.passed) return el("div", {className: "best"}, s.name, el("b", {}, f(s.value))); return el("div", {className: "best"}, s.name, el("b", {}, f(s.value), s.medal && el("span", {className: "dot " + s.medal, title: s.medal}), m < 3 && el("small", {className: "dim"}, `${["bronze", "silver", "gold"][m]} at ${f(s.limits[m])}`))); });
+function jump(file, line, col = 1) { const n = file.replace(".java", ""); if (n && docs.has(n)) openFile(n); if (docs.get(n)?.lent) return; ide.goTo(line, col); ide.focus(); }
+function problems(list) { const p = $("problems"); p.hidden = !list.length; Panes.lay("desk"); p.replaceChildren(...list.map(e => el("button", {onclick: () => jump(e.file, e.line, e.col)}, el("code", {}, `${e.file.replace(".java", "")} ${e.line}`), el("span", {}, e.message.split("\n")[0]), e.explain && el("small", {}, e.explain)))); }
+
+async function run() {
+  if (busy || !level) return; if (steps) stopSteps(); busy = true; body.classList.add("busy"); show("code"); wallCode();
+  try {
+    if (!await saveAll()) return; const l = level, r = await api("run", {level: l.id}, ""), before = passed(l), old = l.progress?.best || {}; await refresh(); lastRun = r; r.level = l.id;
+    if (r.status === "compile") { problems(r.errors); ide.setErrors(r.errors); Sound.play("error"); tabs(); const e = r.errors[0]; busy = false; codeBar(); wallCode(); if (e.line) jump(e.file, e.line, e.col); return; }
+    problems([]); ide.setErrors([]); r.first = r.passed && !before; r.old = false; r.records = r.scores.filter(s => old[s.name] && (s.lower ? s.value < old[s.name].value : s.value > old[s.name].value)).map(s => s.name); r.shown = false; busy = false; side = "Results";
+    if (!r.events.length) { side = "Results"; show("code"); Sound.play("wrong"); Led.text("STOPPED", "", "bad"); return; } $("verdict").hidden = true; Market.load(r); show("market");
+  } catch (e) { if (e.message !== "offline") toast(e.message); }
+  finally { busy = false; body.classList.remove("busy"); if (screen === "code") { codeBar(); if (!lastRun?.problem) wallCode(); } }
+}
+async function solution() { const f = await api("solution", {level: level.id}), names = Object.keys(f); const d = $("dialog"); d.className = "wide"; d.replaceChildren(el("h1", {}, "One way to do it"), el("p", {}, "Yours can look quite different. Try closing this and writing it from memory."), ...names.flatMap(n => [el("h3", {}, n + ".java"), el("pre", {style: "font:14px/1.55 var(--mono);white-space:pre-wrap;background:var(--bg);padding:14px;border-radius:8px"}, f[n])]), el("div", {className: "row"}, button("Close", () => d.close(), "key hot"))); d.showModal(); d.scrollTop = 0; }
+function ask(head, text, hint, fn) { const d = $("dialog"), i = el("input", {placeholder: hint, style: "width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg)", autocomplete: "off", spellcheck: false}), err = el("p", {className: "bad", style: "margin:8px 0 0"}); i.setAttribute("aria-label", hint); d.className = ""; d.replaceChildren(el("form", {onsubmit: async e => { e.preventDefault(); const m = await fn(i.value); if (m) err.textContent = m; else d.close(); }}, el("h1", {}, head), el("p", {}, text), i, err, el("div", {className: "row"}, el("button", {className: "key hot"}, "Create"), button("Cancel", () => d.close(), "key", {type: "button"})))); d.showModal(); i.focus(); }
+function confirmBox(head, text, yes, fn) { const d = $("dialog"); d.className = ""; d.replaceChildren(el("h1", {}, head), el("p", {}, text), el("div", {className: "row"}, button(yes, () => { d.close(); fn(); }, "key hot"), button("Cancel", () => d.close()))); d.showModal(); }
+function startOver() { const l = level; confirmBox("Start " + l.title + " over?", `${l.writes.map(f => f + ".java").join(" and ")} will go back to how the level began. Your current code stays in History.`, "Start over", async () => { if (!await saveAll()) return; for (const f of l.writes) { if (docs.has(f)) { await api("delete", {folder: l.folder, file: f}, ""); ide.close(f); docs.delete(f); } } lastRun = null; await open(l); toast("Started over. The old code is in History."); }); }
+
+async function history() {
+  const doc = docs.get(showing); if (!doc || doc.readOnly) return; await saveAll(); const {versions} = await api("history", {folder: doc.folder, file: doc.name}), d = $("dialog"), pre = el("pre", {}, "Pick a version to see what's different from now."), restore = button("Restore this version", () => {}, "key hot", {disabled: true}), list = el("ul");
+  const when = v => { const t = new Date(v.slice(0, 4), v.slice(4, 6) - 1, v.slice(6, 8), v.slice(9, 11), v.slice(11, 13), v.slice(13, 15)); return t.toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit"}); };
+  list.append(...versions.map(v => el("li", {}, button(when(v), async e => { list.querySelectorAll("button").forEach(b => b.removeAttribute("aria-current")); e.currentTarget.setAttribute("aria-current", "true"); const {code} = await api("history", {folder: doc.folder, file: doc.name, version: v}); pre.replaceChildren(...diff(doc.text, code)); restore.disabled = false; restore.onclick = () => { put(doc.name, code); d.close(); toast("Restored. Undo brings back what you had."); }; }, ""))));
+  d.className = "wide"; d.replaceChildren(el("h1", {}, doc.name + ".java"), versions.length ? el("div", {className: "versions"}, list, pre) : el("p", {}, "No older versions yet. One is kept each time you compile."), el("div", {className: "row"}, versions.length > 0 && restore, button("Close", () => d.close()))); d.showModal();
+}
+/** Line by line difference: green lines come back, red lines go away. */
+function diff(now, then) { const a = now.split("\n"), b = then.split("\n"), m = a.length, n = b.length; if (m * n > 4e6) return [then]; const t = Array.from({length: m + 1}, () => new Uint16Array(n + 1)); for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]); const out = []; let i = 0, j = 0; while (i < m || j < n) { if (i < m && j < n && a[i] === b[j]) { out.push(a[i] + "\n"); i++; j++; } else if (j < n && (i === m || t[i][j + 1] >= t[i + 1][j])) out.push(el("ins", {}, (b[j++] || " "))); else out.push(el("del", {}, (a[i++] || " "))); } return out; }
+
+// ---------------------------------------------------------------- stepping through one order
+async function trace() {
+  const ev = Market.at, r = lastRun; if (r.old) { toast("Your code has changed since this run. Compile again first."); return; } Led.text("RECORDING", "", "fact");
+  let t; try { t = await api("trace", {level: r.level, seed: r.seed, event: ev}, ""); } catch (e) { toast(e.message); return; } if (!t.steps?.length) { toast(t.note || "Your code didn't run during this event"); show("market"); return; }
+  steps = t; steps.head = r.events[ev].head; stepAt = 0; side = "Step through"; show("code"); step(0);
+}
+function step(i) { stepAt = Math.max(0, Math.min(steps.steps.length - 1, i)); const s = steps.steps[stepAt], n = s.file.replace(".java", ""); if (showing !== n && docs.has(n)) openFile(n); ide.showStep(s.line); sidebar(); wallCode(); }
+function stopSteps() { steps = null; ide.clearStep(); side = "Results"; sidebar(); codeBar(); wallCode(); }
+function stepPanel() {
+  const s = steps.steps[stepAt], rows = v => el("table", {className: "vars"}, v.map(x => el("tr", {className: x.changed ? "changed" : ""}, el("td", {}, x.name), el("td", {}, x.value)))), r = el("input", {type: "range", min: 0, max: steps.steps.length - 1, value: stepAt, oninput: e => { const v = +e.target.value; step(v); $("sidebody").querySelector("input").focus(); }}); r.setAttribute("aria-label", "Step");
+  return [el("p", {}, steps.head), el("p", {className: "quiet"}, `${s.method}, line ${s.line}. Step ${stepAt + 1} of ${steps.steps.length}${steps.truncated ? ", cut short" : ""}.`), r, el("div", {className: "row"}, button("Back", () => step(stepAt - 1)), button("Next line", () => step(stepAt + 1), "key hot"), button("Done", () => { stopSteps(); show("market"); })), s.vars.length > 0 && el("h3", {}, "Variables"), s.vars.length > 0 && rows(s.vars), s.fields?.length > 0 && el("h3", {}, "Fields"), s.fields?.length > 0 && rows(s.fields)];
+}
+
+// ---------------------------------------------------------------- market
+let mstate = {};
+Market.on = {
+  change(s) { mstate = s; if (screen === "market") marketState(); }, bad() { verdict(); },
+  end() { verdict(); if (lastRun?.passed && !lastRun.shown) { lastRun.shown = true; setTimeout(() => { if (screen === "market") won(); }, 500); } },
+};
+function marketBar() {
+  const scrub = el("input", {type: "range", id: "scrub", min: 0, max: Market.result.events.length - 1, oninput: e => Market.seek(+e.target.value)}), marks = el("canvas", {id: "marks"}); scrub.setAttribute("aria-label", "Event");
+  bar(button(["Back to code", el("kbd", {}, "esc")], () => show("code"), "key hot"), button("Play", () => Market.toggle(), "key", {id: "play"}), button("‹", () => Market.prev(), "key", {ariaLabel: "Previous event"}), button("›", () => Market.next(), "key", {ariaLabel: "Next event"}), el("p", {id: "count"}), el("div", {className: "scrub"}, marks, scrub), button(Market.speed + "×", cycle, "key", {id: "speed", ariaLabel: "Playback speed"}), button("Skip to end", () => Market.end(), "key optional"), button("Step through this", trace, "key", {id: "trace"}));
+  const c = marks.getContext("2d"); marks.width = Market.result.events.length; marks.height = 1; marketState();
+}
+function marketState() {
+  if (!$("play")) return; face($("play"), mstate.playing ? "Pause" : mstate.ended ? "Replay" : "Play"); $("count").textContent = `${mstate.n + 1} of ${mstate.total}`; $("scrub").value = mstate.n; const c = $("marks").getContext("2d"), to = mstate.part ? mstate.n : mstate.n - 1; c.clearRect(0, 0, 1e4, 9); c.fillStyle = "#ff7463"; Market.result.events.forEach((e, i) => { if (e.bad && i <= to) c.fillRect(i, 0, 1, 1); });
+  if (mstate.playing) $("verdict").hidden = true;
+}
+function cycle() { const v = {1: 3, 3: 10, 10: 1}[Market.speed] || 1; Market.speed = v; session.settings.speed = v; remember(); $("speed").textContent = v + "×"; }
+function verdict() {
+  const r = lastRun, v = $("verdict"), at = Market.firstBad(), all = mstate.ended, e = r.events[mstate.n]; v.hidden = false; const why = e?.lines.filter(l => l.tone === "bad").map(l => l.text) || [];
+  const day = r.firstDay ? "" : " This is a second day your code hadn't seen."; v.replaceChildren(...[el("div", {}, el("h2", {}, r.passed ? "Passed" : all ? "Not yet" : "First problem")), all ? el("div", {className: "goals"}, goals(r), problemText(r.problem)) : el("p", {style: "flex:1"}, el("span", {className: "bad"}, why.join(" ")), day), all && at >= 0 && button("First problem", () => { Market.seek(at); verdict(); }), !all && button("Keep watching", () => Market.toggle()), all && r.passed && button("Next level", () => won())].filter(Boolean)); Market.settle();
+}
+function won() {
+  const r = lastRun, l = level, n = next(), d = $("dialog"), station = (G.floor || []).find(s => s.level && s.levels.includes(l.id)); Sound.play("pass"); Led.text("PASSED", l.id.replace("job-", "JOB "), "buy"); d.className = "";
+  d.replaceChildren(...[el("h1", {}, l.title + " passed"), el("p", {}, r.first && !optional(l) ? `${main().filter(passed).length} of ${main().length} levels passed.` : r.records.length ? "A new best." : "Still working."), station && r.first && el("p", {}, station.level === station.needs && l.id === station.needs ? `${station.station} is built. It's on your firm's map now, and it can open for business with your code.` : `Your new ${station.file} runs at ${station.station} from now on.`), ...scores(r), el("p", {className: "quiet", style: "margin:16px 0 0"}, `Checked over ${r.days} different market day${r.days === 1 ? "" : "s"}.`),
+    el("div", {className: "row"}, station ? button(`Open ${station.station.toLowerCase()} for business`, () => { d.close(); at = station.set; business(station.set, offered(station)); }, "key hot") : "", n && n !== l && !(passed(n)) ? button("Next: " + n.title, () => { d.close(); open(n); }, station ? "key" : "key hot") : "", button(scores(r).length ? "Make it faster or better" : "Keep working on this", () => { d.close(); show("code"); }), button("All levels", () => { d.close(); show("levels"); }))].filter(Boolean)); d.showModal(); d.querySelector(".hot")?.focus();
+}
+
+// ---------------------------------------------------------------- settings and search
+function apply() { const s = session.settings; Sound.volume(s.volume); Led.still(s.still); Market.still = s.still; Market.speed = s.speed; Market.pauseAtBad = s.pause; body.classList.toggle("still", s.still); body.dataset.colors = s.safe ? "safe" : ""; ide?.setFontSize(s.font); }
+function options() {
+  Led.text("SETTINGS"); const s = session.settings, set = (k, v) => { s[k] = v; apply(); remember(); }, pick = (k, opts) => opts[0][1] === "On" ? (b => { b.setAttribute("role", "switch"); b.setAttribute("aria-checked", s[k] === opts[0][0]); return b; })(el("button", {className: "switch", onclick: () => { set(k, opts[+(s[k] === opts[0][0])][0]); options(); }}, el("i"))) : el("div", {className: "set2"}, opts.map(([v, t]) => { const b = button(t, () => { set(k, v); options(); }, ""); b.setAttribute("aria-pressed", s[k] === v); return b; })), row = (n, about, c) => el("div", {className: "opt"}, el("div", {}, n, about && el("small", {}, about)), c), slide = (k, min, max, step, label) => { const i = el("input", {type: "range", min, max, step, value: s[k], oninput: e => { set(k, +e.target.value); if (k === "volume") Sound.play("trade", .5); }}); i.setAttribute("aria-label", label); return i; };
+  $("settings").replaceChildren(el("div", {}, el("h1", {}, "Settings"), row("Code size", "", slide("font", 12, 22, 1, "Code size")), row("Sound", "Trades play a note that follows the price.", slide("volume", 0, 1, .05, "Sound volume")), row("Playback speed", "", pick("speed", [[1, "1×"], [3, "3×"], [10, "10×"]])), row("Pause at the first problem", "", pick("pause", [[true, "On"], [false, "Off"]])), row("Buy and sell colors", "Blue and yellow are easier to tell apart if you're color-blind.", pick("safe", [[false, "Green and amber"], [true, "Blue and yellow"]])), row("Motion", "", pick("still", [[false, "On"], [true, "Off"]])), row("Unlock every level", "Jump anywhere. Classes you haven't written yet are lent to you.", pick("open", [[true, "On"], [false, "Off"]])), row("Panels", "Drag the gap between two panels to resize them, and the dots in a corner to move one.", button("Put them back", () => { Panes.reset(); toast("Every panel is back in its place."); })), row("Your code", G.where, "")), el("div", {}, el("h1", {}, "Keyboard shortcuts"), el("div", {className: "keys"}, [["Compile and run", key("Mod+Enter")], ["Search everything", key("Mod+P")], ["Back to code", "esc"], ["Java book, at the word under the cursor", key("Mod+B")], ...(G.assistant ? [["Ask a question", key("Mod+J")]] : []), ["Play or pause the market", "space"], ["Previous or next event", "← →"], ...(ide.commands || []).filter(c => c.keys).map(c => [c.title, c.keys])].map(([a, b]) => el("div", {}, a, el("kbd", {}, b))))));
+  bar(button("Menu", () => show("title")), level && button("Back to code", resume));
+}
+function palette() {
+  const d = $("palette"), i = d.querySelector("input"), ul = d.querySelector("ul"); let sel = 0, hits = [];
+  const items = [...(level ? [["Compile and run", "command", run]] : []), ...(level && G.assistant ? [["Ask a question", "command", question]] : []), ...(level && ide.commands || []).map(c => [c.title, c.keys || "command", () => { show("code"); setTimeout(() => ide.command(c.id), 40); }]), ...(level ? [...docs.keys()].map(n => [n + ".java", "file", () => { show("code"); openFile(n); }]) : []), ...all.map(l => [l.title, "level " + l.id, () => open(l)]), ...(level ? Book.entries.map(e => [e.name, "Java book", () => book(e.name), e.keys.join(" ")]) : []), ["Settings", "screen", () => show("settings")], ["All levels", "screen", () => show("levels")], ["Main menu", "screen", () => show("title")]];
+  const pickIt = k => { d.close(); hits[k]?.[2](); }, draw = () => { const q = i.value.toLowerCase().split(/\s+/); hits = items.filter(x => q.every(w => (x[0] + " " + x[1] + " " + (x[3] || "")).toLowerCase().includes(w))).slice(0, 40); sel = Math.min(sel, Math.max(0, hits.length - 1)); ul.replaceChildren(...hits.map((h, k) => { const li = el("li", {role: "option", onclick: () => pickIt(k)}, h[0], el("small", {}, h[1])); li.setAttribute("aria-selected", k === sel); return li; })); ul.children[sel]?.scrollIntoView({block: "nearest"}); };
+  i.value = ""; i.oninput = () => { sel = 0; draw(); }; i.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % (hits.length || 1); draw(); } else if (e.key === "Enter") { e.preventDefault(); pickIt(sel); } }; draw(); if (!d.open) d.showModal(); i.focus();
+}
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
+
+addEventListener("keydown", e => {
+  const mod = mac ? e.metaKey : e.ctrlKey, typing = e.target.closest("input,textarea,select,.CodeMirror"); if ($("dialog").open || $("palette").open) return;
+  if (mod && e.key === "Enter") { e.preventDefault(); run(); } else if (mod && (e.key === "p" || e.key === "k") && !e.shiftKey) { e.preventDefault(); palette(); } else if (mod && e.key === "j" && !e.shiftKey && level && G.assistant) { e.preventDefault(); question(); } else if (mod && e.key === "b" && !e.shiftKey && level) { e.preventDefault(); book(); } else if (mod && e.key === "s") { e.preventDefault(); saveAll().then(ok => ok && toast("Saved. The game also saves as you type.")); }
+  else if (screen === "market" && !(typing && e.target.id !== "scrub")) { const k = e.key; if (k === "Escape") show("code"); else if (k === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); Market.toggle(); } else if (k === "ArrowRight") { e.preventDefault(); Market.next(); } else if (k === "ArrowLeft") { e.preventDefault(); Market.prev(); } }
+  else if (screen === "code" && steps && !typing) { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(stepAt + 1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(stepAt - 1); } else if (e.key === "Escape") { stopSteps(); show("market"); } }
+  else if (screen === "title" && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); const k = [...document.querySelectorAll("#title .item")], i = k.indexOf(document.activeElement); k[(i + (e.key === "ArrowDown" ? 1 : k.length - 1)) % k.length].focus(); }
+  else if (screen === "floor") { if (e.key === "Escape") leaveFloor(); else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); Floor.toggle(); } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") Floor.step(e.key === "ArrowRight" ? 1 : -1); }
+  else if (e.key === "Escape" && (screen === "levels" || screen === "settings")) level ? resume() : show("title");
+});
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+$("quit").onclick = () => confirmBox("Quit Exchange?", "Everything is saved.", "Quit", async () => { await saveAll(); clearTimeout(remember.t); await api("session", {}, JSON.stringify(session)).catch(() => {}); await api("quit", {}, "").catch(() => {}); offline = true; window.close(); Led.big("GOODBYE", "YOU CAN CLOSE THIS WINDOW", "dim"); });
+
+(async function start() {
+  const s = await api("state"); session = s.session || {}; session.settings = {...SETTINGS, volume: .4, ...session.settings}; index(s);
+  ide = IDE.create($("editor"), {
+    api: (action, params = {}, text = "") => api("ide/" + action, {level: level.id, folder: level.folder, file: showing, ...params}, text), context: () => ({level: level?.id, folder: level?.folder, file: showing}),
+    onChange: (text, name) => { if (lastRun) lastRun.edited = true; if (steps) stopSteps(); changed(name, text); }, onSave: saveAll, onRun: run, notify: toast,
+    onOpen: (file, offset, text) => { openFile(file.replace(".java", ""), text); if (docs.get(file.replace(".java", ""))?.lent) offset = null; if (text !== undefined && offset != null) offset = Math.max(0, offset - (text.length - plainType(text).length)); if (offset != null) { const p = ide.cm.posFromIndex(offset); ide.goTo(p.line + 1, p.ch + 1); } ide.focus(); },
+    onEdits: by => { for (const [n, edits] of Object.entries(by)) { const d = docs.get(n); if (!d || d.readOnly) continue; let t = d.text; for (const e of [...edits].sort((a, b) => b.from - a.from)) t = t.slice(0, e.from) + (e.text ?? e.insert ?? "") + t.slice(e.to); put(n, t); changed(n, t); } },
+  });
+  ide.cm.on("cursorActivity", () => { clearTimeout(Ask.wait); Ask.wait = setTimeout(() => Ask.look(), 150); });
+  addEventListener("pagehide", () => Ask.unload());
+  Ask.start({
+    look: () => { const d = docs.get(showing), cm = ide.cm; return {level, file: showing, code: d?.text || "", line: cm.getCursor("from").line + 1, selected: cm.somethingSelected() ? cm.getSelection() : "", run: lastRun?.level === level?.id ? lastRun : null, types: [...docs.values()].filter(x => x.readOnly).map(x => x.text)}; },
+    check: text => api("ide/check", {level: level.id, folder: level.folder, file: showing}, text).then(r => r.errors?.filter(e => e.file.replace(".java", "") === showing)),
+    fetch: (path, text, signal) => fetch("/api/" + path, {method: "POST", body: text, signal, headers: {"X-Exchange-Token": TOKEN}}), book: name => book(name),
+    unload: () => navigator.sendBeacon("/api/assistant?" + new URLSearchParams({token: TOKEN}), '{"do":"unload"}'), // also arrives when the window is closing
+  });
+  await Book.load(session.book, name => { session.book = name; remember(); }).catch(e => toast(e.message));
+  Panes.add("code", $("code"), {side: [$("code").querySelector(".side"), "the instructions", [260, 160]], work: [$("code").querySelector(".work"), "the editor", [320, 220]]}, {dir: "row", of: ["side", "work"], size: [35, 65]});
+  // The errors belong to the editor, so they always move with it.
+  Panes.add("desk", $("desk"), {editor: [$("editor"), "", [200, 90]], problems: [$("problems"), "", [200, 70]]}, {dir: "col", of: ["editor", "problems"], size: [76, 24]}, () => { clearTimeout(Panes.wait); Panes.wait = setTimeout(() => { if (level) tabs(); ide.refresh(); }, 40); });
+  Panes.add("market", $("market").querySelector(".space"), {log: [$("plog"), "the log", [200, 110]], inside: [$("pinside"), "Inside your code", [200, 110]], con: [$("pcon"), "the console", [180, 110]], graph: [$("pgraph"), "the graph", [260, 110]]}, {dir: "col", of: [{dir: "row", of: ["log", "inside", "con"], size: [130, 105, 95]}, "graph"], size: [76, 24]});
+  Panes.add("levels", $("levels"), {map: [$("map"), "the map", [560, 340]], about: [$("about"), "the levels", [290, 160]]}, {dir: "row", of: ["map", "about"], size: [70, 30]});
+  Panes.add("floor", $("floor"), {chart: [$("pchart"), "the graph", [380, 170]], pipe: [$("ppipe"), "the picture", [560, 220]], side: [$("fside"), "the money", [260, 160]]}, {dir: "row", of: [{dir: "col", of: ["chart", "pipe"], size: [52, 48]}, "side"], size: [76, 24]});
+  Panes.load(session.panes, t => { session.panes = t; remember(); });
+  apply(); show("title");
+  const ev = new EventSource("/api/events?" + new URLSearchParams({token: TOKEN})); ev.onmessage = m => { const x = JSON.parse(m.data), [folder, name] = x.file.split("/"), d = docs.get(name); if (d && d.folder === folder) outside(d, x); };
+})();

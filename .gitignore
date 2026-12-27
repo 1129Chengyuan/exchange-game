@@ -1,0 +1,9 @@
+# Made by the build
+build/
+# This player's progress, on this Mac only
+save/
+# The Ask tab's Python environment (about 500 MB), made from assistant/packages.txt
+assistant/engine/
+assistant/*.log
+__pycache__/
+.DS_Store
