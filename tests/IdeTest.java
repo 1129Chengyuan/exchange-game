@@ -167,19 +167,19 @@ public class IdeTest {
 
     static List<Path> solutions(String start) throws Exception {
         List<Path> out = new ArrayList<>();
-        try (var s = Files.walk(ROOT.resolve("solutions"))) { s.filter(p -> p.toString().endsWith(".java") && p.getParent().getFileName().toString().startsWith(start)).sorted().forEach(out::add); }
+        try (var s = Files.walk(ROOT.resolve("levels/solutions"))) { s.filter(p -> p.toString().endsWith(".java") && p.getParent().getFileName().toString().startsWith(start)).sorted().forEach(out::add); }
         return out;
     }
 
     static void trace() throws Exception {
         for (String id : List.of("1-1", "1-3")) for (int event : List.of(0, 4)) {
             long t = System.nanoTime();
-            String r = ide.trace(Levels.find(id), List.of(ROOT.resolve("solutions/" + id + "/Exchange.java")), java.util.Set.of(), 1, event);
+            String r = ide.trace(Levels.find(id), List.of(ROOT.resolve("levels/solutions/" + id + "/Exchange.java")), java.util.Set.of(), 1, event);
             System.out.printf("trace %s event %d: %d ms, %d steps%n", id, event, (System.nanoTime() - t) / 1_000_000, r.split("\"line\":").length - 1);
             want("trace " + id, r, "\"method\":\"submit\"", "\"name\":\"order\"", "\"name\":\"buyers\"", "\"file\":\"Exchange.java\"", "\"truncated\":false", "\"returned\":");
         }
         Path dir = Files.createTempDirectory("ide-test"), f = dir.resolve("Exchange.java");
-        String s = Files.readString(ROOT.resolve("solutions/1-3/Exchange.java"));
+        String s = Files.readString(ROOT.resolve("levels/solutions/1-3/Exchange.java"));
         Files.writeString(f, s.replace("sellers = new TreeMap<>()", "sellers = new TreeMap<>((a, b) -> {\n            int c = Integer.compare(a, b);\n            return c;\n        })"));
         String all = "";
         for (int e = 0; e < 12 && !all.contains("\"name\":\"c\""); e++) all = ide.trace(Levels.find("1-3"), List.of(f), java.util.Set.of(), 1, e);
@@ -194,7 +194,7 @@ public class IdeTest {
     }
 
     static void speed() throws Exception {
-        String s = Files.readString(ROOT.resolve("solutions/1-3/Exchange.java")).replace("||", "&&"); // | is the cursor here
+        String s = Files.readString(ROOT.resolve("levels/solutions/1-3/Exchange.java")).replace("||", "&&"); // | is the cursor here
         int at = s.indexOf("order.shares();") + 6;
         for (String a : List.of("check", "complete", "signature", "hover", "define", "usages", "rename", "format", "outline")) {
             long[] t = new long[25];

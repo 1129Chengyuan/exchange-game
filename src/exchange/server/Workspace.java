@@ -36,7 +36,7 @@ public final class Workspace {
     public Workspace(Path root) throws IOException {
         code = root.resolve("my-code");
         history = root.resolve("save/history");
-        solutions = root.resolve("solutions");
+        solutions = root.resolve("levels/solutions");
         Files.createDirectories(code);
     }
 

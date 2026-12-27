@@ -51,7 +51,7 @@ window.IDE = (() => {
     root.replaceChildren(bar, box, results, say);
     const docs = new Map(); let name = null, quiet = 0, problems = [], step = null;
     const cm = CodeMirror(box, {mode: "exchange-java", theme: "exchange", lineNumbers: true, indentUnit: 4, tabSize: 4, statementIndentUnit: 8, matchBrackets: true, undoDepth: 1000,
-      autoCloseBrackets: {pairs: "()[]{}''\"\"", explode: "[]{}"}, gutters: ["ide-marks", "CodeMirror-linenumbers", "ide-folds"], cursorScrollMargin: 40, viewportMargin: 30, readOnly: true, dragDrop: false,
+      autoCloseBrackets: {pairs: "()[]{}''\"\"", explode: "[]{}"}, gutters: ["ide-marks", "CodeMirror-linenumbers", "ide-folds"], cursorScrollMargin: 40, viewportMargin: Infinity, /* files are short, so every line stays ready and scrolling never shows a gap */ readOnly: true, dragDrop: false,
       configureMouse: (c, repeat, e) => ({addNew: e.altKey, moveOnDrag: false, unit: {single: "char", double: "word", triple: "line"}[repeat]})});
     const input = cm.getInputField(), here = () => cm.indexFromPos(cm.getCursor()), text = () => cm.getValue(), editable = () => name && !docs.get(name).readOnly;
     const ask = (action, params = {}, body = text()) => Promise.resolve(opt.api(action, {...opt.context(), file: name, ...params}, body)).catch(() => ({}));

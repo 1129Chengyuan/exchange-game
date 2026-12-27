@@ -12,10 +12,10 @@ public class LendTest {
     static int bad;
 
     public static void main(String[] args) throws Exception {
-        Path solutions = Path.of("solutions").toAbsolutePath();
+        Path solutions = Path.of("levels/solutions").toAbsolutePath();
         List<Level> all = Levels.all();
         Path root = Files.createTempDirectory("exchange-lend");
-        Files.createSymbolicLink(root.resolve("solutions"), solutions);
+        Files.createSymbolicLink(Files.createDirectories(root.resolve("levels")).resolve("solutions"), solutions);
         Workspace w = new Workspace(root);
 
         // Last to first, so that every class is needed before its level has been opened.
@@ -34,7 +34,7 @@ public class LendTest {
         // Passed classes are the player's own, and using them lends nothing.
         Set<String> passed = new HashSet<>();
         Path mine = Files.createTempDirectory("exchange-mine");
-        Files.createSymbolicLink(mine.resolve("solutions"), solutions);
+        Files.createSymbolicLink(Files.createDirectories(mine.resolve("levels")).resolve("solutions"), solutions);
         Workspace own = new Workspace(mine);
         for (Level l : all) {
             own.enter(l);

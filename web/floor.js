@@ -1,5 +1,5 @@
 "use strict";
-/** The firm: a map of the player's classes as stations, and the playback of one station's day. The server records the day; see FLOOR.md. */
+/** The firm: a map of the player's classes as stations, and the playback of one station's day. The server records the day; see docs/floor.md. */
 const Floor = (() => {
   const C = {plain: "#f0e6d4", buy: "#54d99a", sell: "#ffb23e", deal: "#fff3df", bad: "#ff7463", fact: "#74cfe6", dim: "#ab9c82", hot: "#ff8a1e", line: "#3a342b", faint: "#7d725f", panel: "#1b1917"}, UI = '"Helvetica Neue",Arial,sans-serif', NUM = '"DIN Condensed","Avenir Next Condensed","Arial Narrow",sans-serif';
   const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], color = t => getComputedStyle(document.body).getPropertyValue("--" + t).trim() || C[t] || C.plain;
@@ -95,8 +95,9 @@ const Floor = (() => {
   }
   function sounds(from) { for (const m of R.money) if (m[0] > from && m[0] <= t) { if (m[1] < -50) { shake = 1; Sound.play("wrong"); } else if (m[1] > 0) Sound.play("trade", ((t / R.end) * .8)); } for (const m of R.marks) if (m.t > from && m.t <= t) { m.tone === "bad" ? (shake = 1, Sound.play("error")) : Sound.play("pass"); } }
   let prev = performance.now();
-  function frame(n) { requestAnimationFrame(frame); const dt = Math.min(.05, (n - prev) / 1000); prev = n; if (!active || !R) return; if (on) { const was = t; t = Math.min(R.end, t + dt * speed); sounds(was); if (t >= R.end) finish(); } chart(); lower(dt); words(); }
-  requestAnimationFrame(frame);
+  function frame(n) { if (!active) { ticking = false; return; } requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (n - prev) / 1000)); prev = n; if (!R) return; if (on) { const was = t; t = Math.min(R.end, t + dt * speed); sounds(was); if (t >= R.end) finish(); } chart(); lower(dt); words(); }
+  // Runs only while the floor is on screen.
+  let ticking = false; const wake = () => { if (!ticking) { ticking = true; prev = performance.now(); requestAnimationFrame(frame); } };
   function finish() { on = false; if (over) return; over = true; t = R.end; words(true); changed(); done(R); }
-  return {step, AT, DAYS, usd, short, beaten, makes, drawLines, load, replay, finish, toggle() { if (over) replay(); else { on = !on; changed(); } }, pause() { on = false; }, get on() { return on; }, get over() { return over; }, get result() { return R; }, get speed() { return speed; }, set speed(v) { speed = v; }, set active(v) { active = v; }, set done(f) { done = f; }, set changed(f) { changed = f; }, get time() { return t; }};
+  return {step, AT, DAYS, usd, short, beaten, makes, drawLines, load, replay, finish, toggle() { if (over) replay(); else { on = !on; changed(); } }, pause() { on = false; }, get on() { return on; }, get over() { return over; }, get result() { return R; }, get speed() { return speed; }, set speed(v) { speed = v; }, set active(v) { active = v; if (v) wake(); }, set done(f) { done = f; }, set changed(f) { changed = f; }, get time() { return t; }};
 })();

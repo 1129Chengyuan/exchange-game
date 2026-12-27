@@ -231,7 +231,7 @@ public final class Main {
             case "solution" -> {
                 Map<String, Object> files = new LinkedHashMap<>();
                 for (String f : l.files()) {
-                    Path p = root.resolve("solutions/" + l.id() + "/" + f + ".java");
+                    Path p = root.resolve("levels/solutions/" + l.id() + "/" + f + ".java");
                     if (Files.exists(p)) files.put(f, Files.readString(p));
                 }
                 yield files;
@@ -287,8 +287,8 @@ public final class Main {
         if (from.isEmpty()) throw new IllegalArgumentException("Pass " + Levels.find(s.levels().getFirst()).title() + " to build this station first");
         synchronized (running) {
             List<List<Path>> lists = new ArrayList<>();
-            for (Level l : from) lists.add(demo ? Workspace.officials(root.resolve("solutions"), l) : work.sources(l, passed));
-            if (which.equals("weak")) try (var weak = Files.list(root.resolve("wrong/floor-" + set).resolve(s.struggle()))) {
+            for (Level l : from) lists.add(demo ? Workspace.officials(root.resolve("levels/solutions"), l) : work.sources(l, passed));
+            if (which.equals("weak")) try (var weak = Files.list(root.resolve("levels/wrong/floor-" + set).resolve(s.struggle()))) {
                 lists.add(weak.filter(p -> p.toString().endsWith(".java")).toList());
             }
             List<Path> code = Workspace.join(lists);

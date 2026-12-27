@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 
 /**
  * Every solution must pass, every starter must compile and fail without crashing the game, and every
- * file in wrong/ must fail. Arguments limit it to level ids starting with them, such as "2-" or "3-1".
+ * file in levels/wrong/ must fail. Arguments limit it to level ids starting with them, such as "2-" or "3-1".
  */
 public class Check {
     static final Path ROOT = Path.of("").toAbsolutePath();
@@ -34,7 +34,7 @@ public class Check {
 
     static void one(Runner runner, Level l) throws Exception {
         StringBuilder log = new StringBuilder(l.id() + " " + l.title() + "\n");
-        expect(log, runner, l, "solution", files(l, ROOT.resolve("solutions/" + l.id())), true);
+        expect(log, runner, l, "solution", files(l, ROOT.resolve("levels/solutions/" + l.id())), true);
         Path start = Files.createTempDirectory("exchange-start");
         List<Path> begin = new ArrayList<>();
         for (String f : l.files()) {
@@ -47,7 +47,7 @@ public class Check {
         }
         expect(log, runner, l, "starter", begin, false);
         Runner.deleteTree(start);
-        Path wrong = ROOT.resolve("wrong/" + l.id());
+        Path wrong = ROOT.resolve("levels/wrong/" + l.id());
         if (Files.isDirectory(wrong)) try (Stream<Path> s = Files.list(wrong)) {
             for (Path w : s.filter(Files::isDirectory).sorted().toList()) expect(log, runner, l, "wrong/" + w.getFileName(), files(l, w), false);
         }
@@ -59,14 +59,14 @@ public class Check {
         List<Path> out = new ArrayList<>();
         for (String f : l.files()) {
             Path p = dir.resolve(f + ".java");
-            if (!Files.exists(p)) p = ROOT.resolve("solutions/" + l.id() + "/" + f + ".java");
+            if (!Files.exists(p)) p = ROOT.resolve("levels/solutions/" + l.id() + "/" + f + ".java");
             if (!Files.exists(p)) p = before(l, f);
             if (p != null) out.add(p);
         }
         return out;
     }
 
-    static Path before(Level l, String file) { return exchange.server.Workspace.official(ROOT.resolve("solutions"), l, file); }
+    static Path before(Level l, String file) { return exchange.server.Workspace.official(ROOT.resolve("levels/solutions"), l, file); }
 
     static void expect(StringBuilder log, Runner runner, Level l, String name, List<Path> src, boolean pass) throws Exception {
         long t = System.nanoTime();

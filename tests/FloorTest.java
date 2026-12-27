@@ -10,18 +10,18 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Plays the week at each station. The official class must win every day. Classes in wrong/floor-<set>/<name>/ replace files of the same
+ * Plays the week at each station. The official class must win every day. Classes in levels/wrong/floor-<set>/<name>/ replace files of the same
  * name; a name ending in -1 to -4 must win exactly up to that day, -0 must win none, and any other must not break the scene.
  */
 public class FloorTest {
     public static void main(String[] a) throws Exception {
-        Path classes = Path.of(System.getProperty("classes", "build/classes")), solutions = Path.of("solutions");
+        Path classes = Path.of(System.getProperty("classes", "build/classes")), solutions = Path.of("levels/solutions");
         boolean ok = true;
         for (Scene s : Floor.SCENES) {
             if (a.length > 0 && !List.of(a).contains(s.set())) continue;
             List<Path> good = Workspace.join(s.levels().stream().map(x -> Workspace.officials(solutions, Levels.find(x))).toList());
             ok &= week(classes, s, "official", good, 5);
-            Path wrong = Path.of("wrong/floor-" + s.set());
+            Path wrong = Path.of("levels/wrong/floor-" + s.set());
             if (Files.isDirectory(wrong)) try (var dirs = Files.list(wrong)) {
                 for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
                     List<Path> mix = new ArrayList<>();

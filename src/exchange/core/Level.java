@@ -3,7 +3,7 @@ package exchange.core;
 import java.util.List;
 import java.util.Map;
 
-/** One level: what the player reads, what files they write, and the market day that tests them. See LEVELS.md. */
+/** One level: what the player reads, what files they write, and the market day that tests them. See docs/levels.md. */
 public abstract class Level {
     /** "2-3" is set 2, level 3. Client jobs are "job-1", "job-2"... */
     public abstract String id();

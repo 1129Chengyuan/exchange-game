@@ -1,7 +1,0 @@
-#!/bin/zsh
-# Re-record every version. One at a time, so they don't slow each other down.
-set -e
-cd "${0:A:h}"; J=$(/usr/libexec/java_home -v 21)/bin; O=$(mktemp -d)
-for v in versions/*; do n=${v:t}; mkdir $O/$n; $J/javac -g -d $O/$n *.java $v/Exchange.java; $J/java -Xmx2g -XX:-OmitStackTraceInFastThrow -cp $O/$n Recorder $v/Exchange.java $O/$n.json; done
-{ print -n 'const RUNS={'; for v in versions/*; do print -n "\"${v:t}\":"; cat $O/${v:t}.json; print -n ','; done; print '};'; } > ../runs.js
-rm -r $O

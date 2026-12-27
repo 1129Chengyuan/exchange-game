@@ -4,7 +4,7 @@ cd "${0:A:h}/../../.." || exit 1
 mkdir -p save
 # If the game is already up, this only opens its window. Rebuilding would swap classes under it.
 if ! curl -s -o /dev/null -m 2 http://127.0.0.1:4750/; then
-  if ! ./build.sh > save/start.log 2>&1; then
+  if ! scripts/build.sh > save/start.log 2>&1; then
     osascript -e 'display alert "Exchange could not start" message "Java 21 is needed. Details are in save/start.log, inside the game folder."'; exit 1
   fi
 fi

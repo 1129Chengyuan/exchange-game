@@ -2,7 +2,7 @@ package exchange.floor;
 
 import java.util.List;
 
-/** One station of the firm, open for business: the player's class does its real job for a day, and makes or loses money. See FLOOR.md. */
+/** One station of the firm, open for business: the player's class does its real job for a day, and makes or loses money. See docs/floor.md. */
 public abstract class Scene {
     public static final List<String> DAYS = List.of("Monday", "Tuesday", "Wednesday", "Thursday", "Friday");
 
@@ -21,7 +21,7 @@ public abstract class Scene {
     /** What's different about each of the five days, one short sentence each. */
     public abstract List<String> days();
 
-    /** A weak version to watch in a demo: a folder in wrong/floor-<set>, and the day it struggles on. */
+    /** A weak version to watch in a demo: a folder in levels/wrong/floor-<set>, and the day it struggles on. */
     public abstract String struggle();
     public abstract int struggleDay();
 
