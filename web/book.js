@@ -80,7 +80,7 @@ const Book = (() => {
     page.replaceChildren(...[back, make("h1", "", e.name), e.say && make("p", "", words(e.say)), e.imports && make("p", "quiet", "Needs ", make("code", "", e.imports.map(i => `import ${i};`).join(" ")), " at the top of the file."),
       e.pick.length && make("ul", "names", e.pick.map(([need, use, cost]) => make("li", "", press("", () => go(use), need, make("small", "", use + ", " + cost))))),
       e.draw && Draw[e.draw]?.(), e.how && [make("h2", "", "How it works"), make("p", "", words(e.how))],
-      e.cost.length && [make("h2", "", "How fast"), make("table", "costs", e.cost.map(([what, o]) => make("tr", "", make("td", "", what), make("td", "", o))))],
+      e.cost.length && [make("h2", "", e.cost[0][1].endsWith("bytes") ? "What it creates" : "How fast"), make("table", "costs", e.cost.map(([what, o]) => make("tr", "", make("td", "", words(what)), make("td", "", o))))],
       e.rets.length && [make("h2", "", "What each method returns"), returns(e, row)],
       e.name === "What methods return" && entries.filter(x => x.rets.length).map(x => [make("h2", "jump", press("", () => go(x.name), x.name)), returns(x)]),
       list.length && [make("h2", "", e.cost.length || e.setup.length ? "What you can do" : "In Java and in Python"), e.setup.length && make("div", "setup", make("p", "quiet", "Every line starts again from:"), make("pre", "", paint(e.setup.join("\n")))), make("ul", "calls", list)],

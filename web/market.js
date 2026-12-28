@@ -3,13 +3,15 @@
 const Market = (() => {
   const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
   const SERIES = ["#ff8a1e", "#74cfe6", "#a9cf86", "#e59be0"];
+  // Buyers and sellers have the same colors here as everywhere else, and your own trades have one that neither side uses.
+  const SIDES = {"best buyer": "--buy", "best seller": "--sell", "your trades": "--deal"}, hue = (s, k, all) => SIDES[s] && all.includes("best buyer") ? getComputedStyle(document.body).getPropertyValue(SIDES[s]).trim() : SERIES[k % 4], nobody = (s, v) => v === 0 && /^best (buyer|seller)$/.test(s);
   let R = null, n = 0, part = 0, playing = false, speed = 1, at = 0, grow = 1, on = {}, still = false, logs = [], cons = [], fieldsAt = [], panelsAt = [], ended = false, pauseAtBad = true, seenBad = false, range = [0, 1], active = false;
-  const fmt = {money: v => (v / 100).toFixed(2), shares: v => Math.round(v).toLocaleString("en-US"), nanos: v => v < 1000 ? Math.round(v) + " ns" : v < 1e6 ? +(v / 1e3).toFixed(1) + " µs" : +(v / 1e6).toFixed(1) + " ms", per_second: v => Math.round(v).toLocaleString("en-US") + "/s", percent: v => +v.toFixed(1) + "%", number: v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : String(+v.toFixed(2))};
+  const fmt = {money: v => (v / 100).toFixed(2), shares: v => (Math.round(v) + 0).toLocaleString("en-US"), nanos: v => v < 1000 ? Math.round(v) + " ns" : v < 1e6 ? +(v / 1e3).toFixed(1) + " µs" : +(v / 1e6).toFixed(1) + " ms", per_second: v => Math.round(v).toLocaleString("en-US") + "/s", percent: v => +v.toFixed(1) + "%", number: v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : String(+v.toFixed(2))};
 
   function load(result, start = true) {
     R = result; n = 0; part = 0; at = 0; ended = false; seenBad = false; playing = start; let f = null, p = null; fieldsAt = []; panelsAt = [];
     for (const e of R.events) { f = e.fields || f; p = e.panels || p; fieldsAt.push(f); panelsAt.push(p); }
-    const prices = R.events.flatMap(e => Object.values(e.points)); range = [Math.min(...prices), Math.max(...prices)];
+    const prices = R.events.flatMap(e => Object.entries(e.points).filter(([s, v]) => !nobody(s, v)).map(([, v]) => v)); range = [Math.min(...prices), Math.max(...prices)];
     logs = R.events.map((e, i) => { const li = el("li", {onclick: () => seek(i, 1)}, el("i", {}, String(i + 1)), e.head, ...e.lines.map(l => el("span", {className: l.tone}, l.text))); return li; });
     $("log").replaceChildren(...logs);
     cons = []; R.events.forEach((e, i) => e.prints.forEach(t => { const li = el("li", {}, el("i", {}, String(i + 1)), el("span", {}, t)); li.n = i; cons.push(li); }));
@@ -42,7 +44,7 @@ const Market = (() => {
     for (const o of f || []) { if (f.length > 1) out.push(el("h3", {}, "Your " + o.label)); for (const x of o.fields) {
       const h = el("h3", {}, el("b", {}, x.name)); if (x.items.length || /, \d+$|\[/.test(x.text)) h.append(el("small", {}, x.text)); out.push(h); if (!h.children[1]) h.append(el("span", {className: "val"}, x.text));
       const n = new Map(); for (const it of x.items) { const c = (n.get(it.key) || 0) + 1; n.set(it.key, c); const r = el("div", {className: "it " + (it.side || "") + (it.big.length > 9 || it.big && !/\d/.test(it.big) ? " long" : "")}, ...(it.big ? [el("b", {}, it.big)] : []), el("span", {}, it.text)); r.dataset.k = o.label + x.name + it.key + "#" + c; out.push(r); } } }
-    box.replaceChildren(...(out.length ? out : [el("p", {className: "empty"}, f ? "Your class has no fields." : "Your fields appear here once your code runs.")])); if (box.scrollTop !== y) box.scrollTop = y;
+    box.replaceChildren(...(out.length ? out : [el("p", {className: "empty"}, f ? f.length ? "Your class has no fields." : "Not shown during the speed test." : "Your fields appear here once your code runs.")])); if (box.scrollTop !== y) box.scrollTop = y;
     if (old.size) box.querySelectorAll(".it").forEach(e => { const a = old.get(e.dataset.k); if (a === undefined) e.animate([{background: "#4a3517"}, {background: "transparent"}], 500); else if (a !== e.offsetTop) e.animate([{transform: `translateY(${a - e.offsetTop}px)`}, {transform: "none"}], {duration: 260, easing: "cubic-bezier(.3,.8,.3,1)"}); });
   }
   function panel(x) {
@@ -65,23 +67,23 @@ const Market = (() => {
   // ---- the graph
   const chartAt = i => { const c = (R.charts || []); let k = -1; c.forEach((x, j) => { if (x.from <= i) k = j; }); return k < 0 ? null : {...c[k], to: c[k + 1]?.from ?? R.events.length}; };
   const last = (s, c, to) => { for (let i = to; i >= c.from; i--) if (s in R.events[i].points) return R.events[i].points[s]; return null; };
-  function head() { const c = chartAt(n), h = $("ghead"); $("graph").parentElement.hidden = !c; if (!c) return; h.replaceChildren(c.title, ...c.series.map((s, i) => { const v = last(s, c, part ? n : n - 1), e = el("span", {}, s + (v == null ? "" : " " + fmt[c.unit](v))); e.style.setProperty("--c", SERIES[i % 4]); return e; })); }
+  function head() { const c = chartAt(n), h = $("ghead"); $("graph").parentElement.hidden = !c; if (!c) return; h.replaceChildren(c.title, ...c.series.map((s, i) => { const v = last(s, c, part ? n : n - 1), e = el("span", {}, s + (v == null ? "" : nobody(s, v) ? ": nobody" : " " + fmt[c.unit](v))); e.style.setProperty("--c", hue(s, i, c.series)); return e; })); }
   function graph(dt) {
     const cv = $("graph"), ch = chartAt(n); if (!ch || !cv.clientWidth) return; const d = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth * d | 0, H = cv.clientHeight * d | 0, key = n + "." + part + W + H; if (key === graph.key && grow >= 1) return; if (key !== graph.key) { grow = still ? 1 : 0; graph.key = key; } grow = Math.min(1, grow + dt * 5);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const c = cv.getContext("2d"); c.clearRect(0, 0, W, H);
-    const all = []; for (let i = ch.from; i < ch.to; i++) for (const s of ch.series) if (s in R.events[i].points) all.push(R.events[i].points[s]); if (!all.length) return;
+    const all = []; for (let i = ch.from; i < ch.to; i++) for (const s of ch.series) if (s in R.events[i].points && !nobody(s, R.events[i].points[s])) all.push(R.events[i].points[s]); if (!all.length) return;
     let lo = Math.min(...all), hi = Math.max(...all); const log = lo > 0 && hi / lo > 60, T = v => log ? Math.log10(v) : v; lo = T(lo); hi = T(hi); if (hi === lo) { hi += 1; lo -= 1; } const pad = (hi - lo) * .08; lo -= pad; hi += pad;
     const L = 74 * d, X = i => L + (i - ch.from + .5) / Math.max(1, ch.to - ch.from) * (W - L - 8 * d), Y = v => H - 5 * d - (T(v) - lo) / (hi - lo) * (H - 10 * d);
     c.font = `${13 * d}px "SF Mono",Menlo,monospace`; c.textAlign = "right"; c.textBaseline = "middle"; const lines = Math.max(2, Math.min(4, H / d / 24 | 0));
     const ticks = []; if (log) for (let e = Math.ceil(lo); e <= hi; e++) ticks.push(10 ** e); else { const raw = (hi - lo) / lines, p = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw); for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) ticks.push(v); }
     for (const v of ticks) { c.fillStyle = "#2e2a24"; c.fillRect(L, Y(v), W - L, d); c.fillStyle = "#ab9c82"; c.fillText(fmt[ch.unit](v), L - 9 * d, Y(v)); }
     const to = part ? n : n - 1;
-    ch.series.map((s, k) => [s, k]).reverse().forEach(([s, k]) => { c.strokeStyle = c.fillStyle = SERIES[k % 4]; c.lineWidth = (k ? 1.75 : 2.75) * d; c.lineJoin = "round"; c.beginPath(); let px = null, py; for (let i = ch.from; i <= to; i++) { const e = R.events[i]; if (!(s in e.points)) continue; let x = X(i), y = Y(e.points[s]); if (px !== null && i === to) { x = px + (x - px) * grow; y = py + (y - py) * grow; } px === null ? c.moveTo(x, y) : c.lineTo(x, y); px = x; py = y; } c.stroke(); if (px !== null) { c.beginPath(); c.arc(px, py, (k ? 3 : 4.5) * d, 0, 7); c.fill(); } });
+    ch.series.map((s, k) => [s, k]).reverse().forEach(([s, k]) => { c.strokeStyle = c.fillStyle = hue(s, k, ch.series); const steps = /^best (buyer|seller)$/.test(s), dots = s === "your trades" && ch.series.includes("best buyer"); c.lineWidth = (k ? 1.75 : 2.75) * d; c.lineJoin = "round"; c.beginPath(); let px = null, py; for (let i = ch.from; i <= to; i++) { const e = R.events[i]; if (!(s in e.points)) continue; if (nobody(s, e.points[s])) { if (px !== null) c.lineTo(X(i), py); px = null; continue; } let x = X(i), y = Y(e.points[s]); if (px !== null && i === to) { x = px + (x - px) * grow; y = py + (y - py) * grow; } if (dots) { c.moveTo(x + 3.5 * d, y); c.arc(x, y, 3.5 * d, 0, 7); } else if (px === null) c.moveTo(x, y); else { if (steps) c.lineTo(x, py); c.lineTo(x, y); } px = x; py = y; } dots ? c.fill() : c.stroke(); if (px !== null) { c.beginPath(); c.arc(px, py, (k ? 3 : 4.5) * d, 0, 7); c.fill(); } });
   }
 
   function finish() { playing = false; ended = true; draw(); on.end?.(); }
   function step() {
-    if (!part) { part = 1; const e = R.events[n], v = Object.values(e.points)[0]; draw(); if (e.bad) Sound.play("wrong"); else if (e.led?.[2] === "deal") Sound.play("trade", (v - range[0]) / (range[1] - range[0] || 1)); if (e.bad && pauseAtBad && !seenBad) { seenBad = true; playing = false; draw(); on.bad?.(n); } }
+    if (!part) { part = 1; const e = R.events[n], v = e.points["your trades"] ?? Object.values(e.points)[0]; draw(); if (e.bad) Sound.play("wrong"); else if (e.led?.[2] === "deal") Sound.play("trade", (v - range[0]) / (range[1] - range[0] || 1)); if (e.bad && pauseAtBad && !seenBad) { seenBad = true; playing = false; draw(); on.bad?.(n); } }
     else if (n < R.events.length - 1) { n++; part = 0; draw(); if (speed < 10) Sound.play("order"); } else finish();
   }
   function seek(i, p = 1) { playing = false; n = Math.max(0, Math.min(R.events.length - 1, i)); part = p; draw(true); if (n === R.events.length - 1 && p) finish(); }

@@ -34,7 +34,7 @@ const Floor = (() => {
   let R = null, t = 0, on = false, over = false, speed = 1, shake = 0, lo = 0, hi = 1, rows, shown = 0, spent = 0, wallAt = -1, done = () => {}, changed = () => {}, active = false, keys = {};
   const last = (list, x, at = i => list[i]) => { let a = 0, b = list.length; while (a < b) { const m = a + b >> 1; at(m) <= x ? a = m + 1 : b = m; } return a - 1; };
   function load(r) {
-    R = r; for (const k of ["money", "dots", "progress"]) r[k].sort((a, b) => a[0] - b[0]); for (const k of ["wall", "marks", "tables"]) r[k].sort((a, b) => a.t - b.t);
+    R = r; r.limits ||= []; r.scores ||= []; for (const k of ["money", "dots", "progress"]) r[k].sort((a, b) => a[0] - b[0]); for (const k of ["wall", "marks", "scores", "tables"]) r[k].sort((a, b) => a.t - b.t);
     r.why = [...new Set(r.money.map(m => m[2]))]; r.lines.forEach(l => { l.n = l.points.length / 2; }); replay();
   }
   function replay() { t = 0; over = false; on = true; shake = 0; shown = 0; spent = 0; wallAt = -1; keys = {}; Views.reset(); const first = R.lines.flatMap(l => l.n ? [l.points[1]] : []); lo = Math.min(...first, Infinity); hi = Math.max(...first, -Infinity); if (!isFinite(lo)) { lo = 0; hi = 1; } const c = R.client; $("fwant").textContent = c.want || ""; $("fdeal").textContent = c.deal || ""; words(true); changed(); }
@@ -43,9 +43,10 @@ const Floor = (() => {
   function board(id) { const cv = $(id), d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext("2d"); if (cv.width !== (w * d | 0) || cv.height !== (h * d | 0)) { cv.width = w * d; cv.height = h * d; } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = "round"; g.textBaseline = "middle"; return [g, w, h]; }
   const nice = span => { const p = 10 ** Math.floor(Math.log10(span / 4)); return [1, 2, 5, 10].map(k => k * p).find(s => span / s <= 5) || p * 10; };
 
+  let spots = {};
   function chart() {
     const [g, w, h] = board("fchart"), fm = Market.fmt[R.chart.unit || "number"], f = v => fm(Math.abs(v) < 1e-9 ? 0 : v), B = 14, right = 118; let T = 46; if (!R.lines.length) return;
-    let a = Infinity, b = -Infinity; const n = R.lines.map(l => upto(l, t)); R.lines.forEach((l, k) => { for (let i = 0; i < n[k]; i++) { const v = l.points[i * 2 + 1]; if (v < a) a = v; if (v > b) b = v; } }); for (const d of R.dots) { if (d[0] > t) break; a = Math.min(a, d[1], d[2]); b = Math.max(b, d[1], d[2]); }
+    let a = Infinity, b = -Infinity; const n = R.lines.map(l => upto(l, t)); R.lines.forEach((l, k) => { for (let i = 0; i < n[k]; i++) { const v = l.points[i * 2 + 1]; if (v < a) a = v; if (v > b) b = v; } }); for (const d of R.dots) { if (d[0] > t) break; a = Math.min(a, d[1], d[2]); b = Math.max(b, d[1], d[2]); } for (const m of R.limits) { a = Math.min(a, m.value); b = Math.max(b, m.value); }
     if (!isFinite(a)) { a = lo; b = hi; } const pad = Math.max((b - a) * .12, Math.abs(b) * .002, .5), ease = on ? .1 : 1; lo += (a - pad - lo) * ease; hi += (b + pad - hi) * ease; if (hi <= lo) hi = lo + 1;
     g.font = `15px ${UI}`; const st = nice(hi - lo), ticks = []; for (let v = Math.ceil(lo / st) * st; v < hi; v += st) ticks.push(v); const L = Math.max(46, ...ticks.map(v => g.measureText(f(v)).width)) + 22, X = x => L + x / R.end * (w - L - right);
     // Labels that would touch go on lower rows, and the graph starts below them.
@@ -58,9 +59,16 @@ const Floor = (() => {
     g.font = `500 15px ${UI}`; g.lineWidth = 6; g.strokeStyle = C.panel; for (const q of seen) { g.textAlign = q.flip ? "right" : "left"; const x = X(q.m.t) + (q.flip ? -8 : 9); g.strokeText(q.m.text, x, q.y); g.fillStyle = color(q.m.tone); g.fillText(q.m.text, x, q.y); }
     for (const d of R.dots) { if (d[0] > t) break; const x = X(d[0]), c = color(d[3]); if (d[1] !== d[2]) { g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.moveTo(x, Y(d[1])); g.lineTo(x, Y(d[2])); g.stroke(); } g.fillStyle = c; g.beginPath(); g.arc(x, Y(d[2]), 4, 0, 7); g.fill(); }
     const col = l => l.tone === "buy" || l.tone === "plain" ? l.tone === "plain" ? C.plain : C.hot : color(l.tone), tags = [];
+    // Limits never move, so they're there from the start, right across, like the lines behind the graph.
+    for (const m of R.limits) { g.globalAlpha = .8; g.fillStyle = color(m.tone); g.fillRect(L, Y(m.value) - .75, w - L - right, 1.5); g.globalAlpha = 1; }
+    // The same day the last time it was run, so a change in the code can be seen.
+    const ghost = R.before?.lines?.[0]; if (ghost && R.lines[0]) { const m = upto(ghost, t); g.save(); g.beginPath(); g.rect(L, T - 8, w - L - right, h - B - T + 8); g.clip(); g.beginPath(); let x = 0, y = 0; for (let i = 0; i < m; i++) { x = X(ghost.points[i * 2]); y = Y(ghost.points[i * 2 + 1]); g.lineTo(x, y); } g.strokeStyle = C.dim; g.setLineDash([5, 5]); g.lineWidth = 1.75; g.stroke(); g.restore(); let j = m - 1; while (j > 0 && Y(ghost.points[j * 2 + 1]) < (T + h) / 2) j--; if (m > 40 && j > 0) { g.font = `14px ${UI}`; g.textAlign = j < m - 1 ? "left" : "right"; g.fillStyle = C.dim; g.fillText("last time", X(ghost.points[j * 2]) + (j < m - 1 ? 14 : -4), Y(ghost.points[j * 2 + 1]) + (j < m - 1 ? 16 : -14)); } }
     pts.forEach((p, k) => { if (!p.length) return; g.beginPath(); p.forEach(q => g.lineTo(...q)); g.strokeStyle = col(R.lines[k]); g.lineWidth = 2.5; g.stroke(); tags.push({y: p[p.length - 1][1], v: R.lines[k].points[(n[k] - 1) * 2 + 1], l: R.lines[k]}); });
-    tags.sort((x, y) => x.y - y.y); tags.forEach((q, i) => { q.y = Math.max(q.y, i ? tags[i - 1].y + 42 : T); }); for (let i = tags.length - 1, m = h - 30; i >= 0; i--) { tags[i].y = Math.min(tags[i].y, m); m = tags[i].y - 42; }
-    g.textAlign = "left"; for (const q of tags) { const x = X(t) + 9; g.fillStyle = col(q.l); g.font = `700 24px ${NUM}`; g.fillText(f(q.v), x, q.y); g.font = `14px ${UI}`; g.fillStyle = C.dim; g.fillText(q.l.name, x, q.y + 18); }
+    // A limit's label stays at the right edge. Labels only make room for each other where they would touch.
+    const edge = w - right + 9, put = X(t) + 9; for (const q of tags) q.x = put; for (const m of R.limits) tags.push({y: Y(m.value), x: edge, v: m.value, l: m, still: true});
+    const near = put + 100 > edge, sets = near ? [tags] : [tags.filter(q => q.still), tags.filter(q => !q.still)];
+    for (const s of sets) { s.sort((x, y) => x.y - y.y); s.forEach((q, i) => { q.y = Math.max(q.y, i ? s[i - 1].y + 42 : T); }); for (let i = s.length - 1, m = h - 30; i >= 0; i--) { s[i].y = Math.min(s[i].y, m); m = s[i].y - 42; } }
+    g.textAlign = "left"; spots = {}; for (const q of tags) { const c = q.still ? color(q.l.tone) : col(q.l); g.font = `14px ${UI}`; spots[q.l.name] = [q.x, q.y, Math.max(70, g.measureText(q.l.name).width)]; g.fillStyle = c; g.font = `700 24px ${NUM}`; g.fillText(f(q.v), q.x, q.y); g.font = `14px ${UI}`; g.fillStyle = C.dim; g.fillText(q.l.name, q.x, q.y + 18); }
     g.font = `500 16px ${UI}`; g.fillStyle = C.plain; g.fillText(R.chart.title || "", 20, 22);
   }
   /** Things fall in from the left and pile up in front of the class until it has dealt with them. */
@@ -86,12 +94,11 @@ const Floor = (() => {
   function step(way) { const at = R.view?.orders?.map(o => Array.isArray(o) ? o[0] + .02 : o.t + (R.view.kind === "split" ? .8 : .02)); if (!at) return; on = false; const k = way > 0 ? at.findIndex(x => x > t + .01) : at.findLastIndex(x => x < t - .01); t = k < 0 ? way > 0 ? R.end - .01 : at[0] : at[k]; over = false; wallAt = -1; shake = 0; Views.reset(); words(true); changed(); }
   const set = (id, k, fn) => { if (keys[id] !== k) { keys[id] = k; fn($(id)); } };
   function words(now) {
-    const sums = Object.fromEntries(R.why.map(k => [k, 0])); let net = 0; for (const m of R.money) { if (m[0] > t) break; sums[m[2]] += m[1]; net += m[1]; } R.net = net;
-    shown += (net - shown) * (now || over ? 1 : .25); if (Math.abs(net - shown) < 1) shown = net; set("fnet", Math.round(shown) + "|" + (net < 0), e => { e.textContent = usd(shown); e.style.color = net < -.5 ? color("bad") : net > .5 ? color("buy") : ""; });
-    set("fwhy", JSON.stringify(sums), e => e.replaceChildren(...R.why.map(k => { const b = el("b", {}, usd(sums[k])); if (sums[k] < -.5) b.style.color = color("bad"); return el("div", {}, el("span", {}, k), b); })));
     const p = R.progress[last(R.progress, t, i => R.progress[i][0])]; set("fgot", (p?.[2] || "") + p?.[1], e => { e.textContent = p?.[2] || ""; $("fbar").style.width = Math.min(100, (p?.[1] || 0) * 100) + "%"; }); $("fbar").parentElement.hidden = !R.progress.length;
+    const now2 = new Map(); for (const x of R.scores) { if (x.t > t) break; now2.set(x.title, x); }
+    [["fleft", "div"], ["flong", "b"]].forEach(([id, tag], i) => { const x = [...now2.values()][i]; $(id).hidden = !x; if (x) set(id, x.title + x.text + x.tone, e => { e.querySelector("h2").textContent = x.title; const b = e.querySelector(tag); b.textContent = x.text; b.style.color = x.tone === "plain" ? "" : color(x.tone); }); });
     const T = new Map(); for (const x of R.tables) { if (x.t > t) break; T.set(x.title, x); } set("ftables", [...T.values()].map(x => R.tables.indexOf(x)).join(), e => e.replaceChildren(...[...T.values()].map(x => el("div", {}, el("h2", {}, x.title), el("table", {}, x.rows.map(r => el("tr", {}, r.map(c => el("td", {}, c)))))))));
-    const wl = last(R.wall, t, i => R.wall[i].t); if (wl >= 0 && wl !== wallAt) { wallAt = wl; const x = R.wall[wl]; Led.text(x.left, x.right, x.tone); }
+    const wl = last(R.wall, t, i => R.wall[i].t); if (wl >= 0 && wl !== wallAt) { wallAt = wl; const x = R.wall[wl]; Led.text(x.left, /[$]/.test(x.right) ? "" : x.right, x.tone); }
   }
   function sounds(from) { for (const m of R.money) if (m[0] > from && m[0] <= t) { if (m[1] < -50) { shake = 1; Sound.play("wrong"); } else if (m[1] > 0) Sound.play("trade", ((t / R.end) * .8)); } for (const m of R.marks) if (m.t > from && m.t <= t) { m.tone === "bad" ? (shake = 1, Sound.play("error")) : Sound.play("pass"); } }
   let prev = performance.now();
@@ -99,5 +106,5 @@ const Floor = (() => {
   // Runs only while the floor is on screen.
   let ticking = false; const wake = () => { if (!ticking) { ticking = true; prev = performance.now(); requestAnimationFrame(frame); } };
   function finish() { on = false; if (over) return; over = true; t = R.end; words(true); changed(); done(R); }
-  return {step, AT, DAYS, usd, short, beaten, makes, drawLines, load, replay, finish, toggle() { if (over) replay(); else { on = !on; changed(); } }, pause() { on = false; }, get on() { return on; }, get over() { return over; }, get result() { return R; }, get speed() { return speed; }, set speed(v) { speed = v; }, set active(v) { active = v; if (v) wake(); }, set done(f) { done = f; }, set changed(f) { changed = f; }, get time() { return t; }};
+  return {spot(name) { const c = $("fchart").getBoundingClientRect(), s = spots[name]; return s && {left: c.left + s[0] - 4, top: c.top + s[1] - 14, width: s[2] + 8, height: 42}; }, step, AT, DAYS, usd, short, beaten, makes, drawLines, load, replay, finish, toggle() { if (over) replay(); else { on = !on; changed(); } }, pause() { on = false; }, get on() { return on; }, get over() { return over; }, get result() { return R; }, get speed() { return speed; }, set speed(v) { speed = v; }, set active(v) { active = v; if (v) wake(); }, set done(f) { done = f; }, set changed(f) { changed = f; }, get time() { return t; }};
 })();

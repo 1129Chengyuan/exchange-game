@@ -80,13 +80,28 @@ public final class Explain {
         return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
     }
 
+    /** Java's own method that the player's line called, such as "min", or "". */
+    private static String calledOn(Throwable t) {
+        String last = "";
+        for (StackTraceElement f : t.getStackTrace()) {
+            if (!"java.base".equals(f.getModuleName())) return last;
+            last = f.getMethodName();
+        }
+        return "";
+    }
+
     public static String exception(Throwable t) {
         return switch (t) {
             case NullPointerException e -> "You used null as if it were an object. A common cause is map.get(key) for a missing key, especially when the result is put into an int.";
             case IndexOutOfBoundsException e -> "The index is outside the array or list. Java has no negative indexes, and the last one is length - 1.";
             case ArithmeticException e -> "Dividing an int by zero throws an exception, as it does in Python.";
             case java.util.ConcurrentModificationException e -> "The collection changed while a for-each loop was going through it. Use removeIf, or collect the changes and apply them afterwards.";
-            case java.util.NoSuchElementException e -> "You asked for an element from something empty. poll() and peek() return null instead of throwing.";
+            case java.util.NoSuchElementException e when "No value present".equals(e.getMessage()) -> "This Optional is empty, so there's nothing to get. Check isPresent() before get(), or use orElse.";
+            case java.util.NoSuchElementException e -> {
+                String m = calledOn(e);
+                yield (m.isEmpty() ? "You asked for an element from something empty." : m + "() was called on something empty, and it needs at least one element.")
+                    + " Check isEmpty() first, on the same one." + (m.matches("remove|removeFirst|element") ? " Or use poll() or peek(), which return null instead." : "");
+            }
             case ClassCastException e -> "The object isn't the type you cast it to. With a PriorityQueue, this usually means it was created without a comparator.";
             case UnsupportedOperationException e -> "This collection can't be changed. List.of and Map.of make read-only collections.";
             case StackOverflowError e -> "A method kept calling itself without reaching a base case.";

@@ -34,7 +34,7 @@ final class Floor {
     /** A message on its way. A lost one happened at the exchange but never arrives. */
     private record Msg(Report report, boolean lost) {}
 
-    private static final String[] STOCKS = {"ACME", "ACME", "BOLT", "OAK"}, CLIENTS = {"Harbor Fund", "Mara", "City Pension", "Theo"};
+    private static final String[] STOCKS = {"ACME", "ACME", "BOLT", "OAK"}, CLIENTS = {"Juniper Fund", "Mara", "City Pension", "Theo"};
     private static final int[] PRICES = {2486, 2486, 815, 312_000};
 
     private final Day day;

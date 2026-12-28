@@ -34,6 +34,7 @@ public class Check {
 
     static void one(Runner runner, Level l) throws Exception {
         StringBuilder log = new StringBuilder(l.id() + " " + l.title() + "\n");
+        l.brief(); l.hints(); l.phrasebook(); // a stray % in a brief throws, and then the game can't start
         expect(log, runner, l, "solution", files(l, ROOT.resolve("levels/solutions/" + l.id())), true);
         Path start = Files.createTempDirectory("exchange-start");
         List<Path> begin = new ArrayList<>();

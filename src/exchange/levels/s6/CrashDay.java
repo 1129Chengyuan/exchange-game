@@ -43,7 +43,7 @@ final class CrashDay {
     /** The level can't go on, and a goal already says why. */
     private static final class GiveUp extends RuntimeException { GiveUp() { super(null, null, false, false); } }
 
-    private static final String[] STOCKS = {"ACME", "BOLT"}, CLIENTS = {"Harbor Fund", "Mara", "City Pension, London"};
+    private static final String[] STOCKS = {"ACME", "BOLT"}, CLIENTS = {"Juniper Fund", "Mara", "City Pension, London"};
     private static final int ORDERS = 16;
 
     /** The brief's example, and the first journal of the day: two orders, and two reports about the first. */

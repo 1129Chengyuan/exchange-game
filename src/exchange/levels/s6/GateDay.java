@@ -55,7 +55,7 @@ final class GateDay {
     private record Step(String stock, int price, Order order, int position, long millis, String note) {
         static Step price(String stock, int price, String note) { return new Step(stock, price, null, 0, 0, note); }
         static Step check(Side side, int shares, String stock, int price, int position, long millis, String note) {
-            return new Step(stock, price, new Order(0, "Harbor Fund", stock, side, price, shares), position, millis, note);
+            return new Step(stock, price, new Order(0, "Juniper Fund", stock, side, price, shares), position, millis, note);
         }
     }
 
@@ -224,7 +224,7 @@ final class GateDay {
     }
 
     private void send(String stock, Side side, int price, int shares) {
-        Order o = new Order(id++, "Harbor Fund", new String(stock), side, price, shares);
+        Order o = new Order(id++, "Juniper Fund", new String(stock), side, price, shares);
         int own = position.getOrDefault(stock, 0);
         String why = ref.refusal(o, own);
         boolean tooFast = why == null && ref.tooFast(now);
@@ -273,7 +273,7 @@ final class GateDay {
         Calls gate = day.call(Calls.class, day.createNamed("busy", "RiskGate", MAX_SHARES, MAX_POSITION, MAX_PERCENT, 5));
         day.unwatch("busy");
         gate.lastPrice("ACME", 2486);
-        Order o = new Order(1, "Harbor Fund", "ACME", Side.BUY, 2486, 100);
+        Order o = new Order(1, "Juniper Fund", "ACME", Side.BUY, 2486, 100);
         long millis = 0;
         int sent = 0;
         double each = 0;

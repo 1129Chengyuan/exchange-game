@@ -3,6 +3,7 @@ package exchange.server;
 import exchange.core.Day;
 import exchange.core.Json;
 import exchange.core.Level;
+import exchange.core.Extra;
 import exchange.core.Levels;
 import exchange.core.Runner;
 import exchange.floor.Floor;
@@ -220,6 +221,10 @@ public final class Main {
         if (l == null) return null;
         return switch (action) {
             case "enter" -> {
+                if (l instanceof Extra e) {
+                    if (!passed.contains(e.base().id())) throw new IllegalArgumentException("Pass " + e.base().title() + " first");
+                    work.copyPassed(e, passedAt(e.base().id()));
+                }
                 List<String> notes = work.enter(l);
                 Map<String, Object> r = folder(l.folder());
                 r.put("notes", notes);
@@ -230,8 +235,13 @@ public final class Main {
             }
             case "solution" -> {
                 Map<String, Object> files = new LinkedHashMap<>();
+                String where = "levels/solutions/" + l.id();
+                if (l instanceof Extra e) {
+                    if (e.goals().stream().noneMatch(g -> g.id().equals(q.get("goal")))) yield null;
+                    where = "levels/extra/" + l.id() + "/" + q.get("goal");
+                }
                 for (String f : l.files()) {
-                    Path p = root.resolve("levels/solutions/" + l.id() + "/" + f + ".java");
+                    Path p = root.resolve(where + "/" + f + ".java");
                     if (Files.exists(p)) files.put(f, Files.readString(p));
                 }
                 yield files;
@@ -330,10 +340,37 @@ public final class Main {
             var m = java.util.regex.Pattern.compile("\\{\"name\":\"([^\"]*)\",\"value\":([-\\d.E]+),\"unit\":\"(\\w+)\",\"lower\":(\\w+),\"medal\":\"(\\w*)\"").matcher(o.json());
             while (m.find()) scores.add(m.group(1) + "=" + m.group(2) + "=" + m.group(4) + "=" + m.group(5) + "=" + m.group(3));
         }
+        List<String> met = new ArrayList<>();
+        if (o.passed() && l instanceof Extra) {
+            var m = java.util.regex.Pattern.compile("\\{\"id\":\"([\\w-]+)\",\"value\":\\d+,\"met\":true").matcher(o.json());
+            while (m.find()) met.add(m.group(1));
+        }
         Files.writeString(root.resolve("save/runs.tsv"), String.join("\t", Instant.now().toString(), l.id(), o.status(),
-            String.valueOf(o.passed()), String.join(";", scores), o.errorCodes()) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            String.valueOf(o.passed()), String.join(";", scores), o.errorCodes()) + (l instanceof Extra ? "\t" + String.join(";", met) : "") + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
+    private Map<String, Object> extra(Level l, Map<String, Map<String, Object>> done) {
+        Extra e = Levels.extra(l);
+        if (e == null) return null;
+        Map<String, Object> d = done.get(e.id());
+        return Day.map("id", e.id(), "title", l.title(), "folder", e.folder(), "progress", d, "met", d != null && d.get("met") instanceof java.util.Set<?> s ? List.copyOf(s) : List.of(),
+            "goals", e.goals().stream().map(g -> Day.map("id", g.id(), "one", g.one(), "many", g.many(), "most", g.most(), "name", g.name(), "why", g.why(), "book", g.book(), "hints", g.hints())).toList());
+    }
+
+    /** When a level was last passed before the player went on to pass another one, so its code is still about this level. */
+    private Instant passedAt(String id) throws IOException {
+        Instant at = Instant.now();
+        boolean found = false;
+        for (String line : Files.readAllLines(root.resolve("save/runs.tsv"))) {
+            String[] c = line.split("\t", -1);
+            if (c.length < 5 || !c[3].equals("true")) continue;
+            if (c[1].equals(id)) { at = Instant.parse(c[0]); found = true; }
+            else if (found && !c[1].startsWith("x")) break;
+        }
+        return at;
+    }
+
+    @SuppressWarnings("unchecked")
     private Map<String, Object> state() throws IOException {
         Map<String, Map<String, Object>> done = new LinkedHashMap<>();
         Path runs = root.resolve("save/runs.tsv");
@@ -346,6 +383,8 @@ public final class Main {
             if (!c[3].equals("true")) continue;
             if (d.get("passed").equals(false)) d.put("first", c[0]);
             d.put("passed", true);
+            // An extra goal stays done once it's been met, whatever the code looks like later.
+            if (c.length > 6) for (String s : c[6].split(";")) if (!s.isEmpty()) ((java.util.Set<Object>) d.computeIfAbsent("met", k -> new java.util.LinkedHashSet<Object>())).add(s);
             @SuppressWarnings("unchecked") Map<String, Object> best = (Map<String, Object>) d.get("best");
             for (String s : c[4].split(";")) {
                 String[] p = s.split("=");
@@ -362,7 +401,7 @@ public final class Main {
             List<Object> levels = new ArrayList<>();
             for (Level l : s.levels()) levels.add(Day.map("id", l.id(), "title", l.title(), "problem", l.problem(), "brief", l.brief(),
                 "skills", l.skills(), "hints", l.hints(), "phrasebook", l.phrasebook().stream().map(List::of).toList(),
-                "files", l.files(), "writes", l.files().stream().filter(f -> work.writes(l, f)).toList(), "folder", l.folder(), "progress", done.get(l.id())));
+                "files", l.files(), "writes", l.files().stream().filter(f -> work.writes(l, f)).toList(), "folder", l.folder(), "progress", done.get(l.id()), "extra", extra(l, done)));
             sets.add(Day.map("id", s.id(), "title", s.title(), "about", s.about(), "levels", levels));
         }
         Path session = root.resolve("save/session.json");

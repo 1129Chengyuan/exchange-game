@@ -33,7 +33,8 @@ public final class Shift {
     private final Day maker = Day.offscreen(1);
     private final Map<String, Object> client = new LinkedHashMap<>();
     private final List<Object> lines = new ArrayList<>(), queues = new ArrayList<>(), money = new ArrayList<>(), marks = new ArrayList<>(),
-        dots = new ArrayList<>(), wall = new ArrayList<>(), tables = new ArrayList<>(), numbers = new ArrayList<>(), progress = new ArrayList<>();
+        dots = new ArrayList<>(), wall = new ArrayList<>(), tables = new ArrayList<>(), numbers = new ArrayList<>(), progress = new ArrayList<>(),
+        limits = new ArrayList<>(), scores = new ArrayList<>();
     private Map<String, Object> chart = Map.of(), problem, view;
     private String verdict = "";
     private double profit;
@@ -121,7 +122,7 @@ public final class Shift {
 
     // ---------------------------------------------------------------- what the page shows
 
-    /** Who you work for today: "Harbor wants 50,000 shares of ACME", then one line on how you're paid. */
+    /** Who you work for today: "Juniper wants 50,000 shares of ACME", then one line on how you're paid. */
     public void client(String want, String deal) { client.put("want", want); client.put("deal", deal); }
     /** The bar under the client: part is 0 to 1, text is such as "12,000 bought". */
     public void progress(double t, double part, String text) { progress.add(List.of(t, part, text)); }
@@ -134,6 +135,16 @@ public final class Shift {
         double was = Double.NaN;
         for (int i = 0; i < times.length; i++) if (values[i] != was) { p.add(round(times[i])); p.add(round(was = values[i])); }
         lines.add(Day.map("name", name, "tone", tone.name().toLowerCase(), "points", p));
+    }
+    /** A limit that never moves, such as when traders give up. It's drawn across the whole graph from the start, like the lines behind it. */
+    public void limit(String name, Day.Tone tone, double value) { limits.add(Day.map("name", name, "tone", tone.name().toLowerCase(), "value", round(value))); }
+    /** The big number beside the graph, from this time on. The first title is the day's main one. At most 2 titles. */
+    public void score(double t, String title, String text, Day.Tone tone) { scores.add(Day.map("t", round(t), "title", title, "text", text, "tone", tone.name().toLowerCase())); }
+    /** A score that counts what went wrong. Each event is {when, how many}, in any order. It starts at 0. */
+    public void tally(String title, List<double[]> events) {
+        score(0, title, "0", Day.Tone.BUY);
+        double sum = 0;
+        for (double[] e : events.stream().sorted(java.util.Comparator.comparingDouble(x -> x[0])).toList()) if (e[1] > 0) score(Math.min(e[0], end - .05), title, String.format("%,.0f", sum += e[1]), Day.Tone.BAD);
     }
     /** A trade on the graph. If from and to differ, a line joins them: what the difference cost. */
     public void dot(double t, double from, double to, Day.Tone tone) { dots.add(List.of(round(t), round(from), round(to), tone.name().toLowerCase())); }
@@ -186,7 +197,7 @@ public final class Shift {
     String json(String set) {
         profit = Math.round(profit * 100) / 100.0;
         return Json.write(Day.map("status", problem == null ? "ran" : "crash", "profit", problem == null ? profit : 0, "set", set, "day", day, "end", end, "clock", clock, "client", client,
-            "chart", chart, "lines", lines, "dots", dots, "marks", marks, "wall", wall, "queues", queues, "calm", calm, "view", view, "tables", tables, "money", money,
+            "chart", chart, "lines", lines, "limits", limits, "scores", scores, "dots", dots, "marks", marks, "wall", wall, "queues", queues, "calm", calm, "view", view, "tables", tables, "money", money,
             "progress", progress, "numbers", numbers, "verdict", verdict, "problem", problem, "speed", round(fair)));
     }
 }

@@ -26,9 +26,9 @@ The map shows how a client's order moves through a trading firm. Each station is
 ![The map: stations joined by arrows, from clients on the left to the exchange on the right](docs/images/map.png)
 
 ### 4. Open for business
-Once a station is built, it can open. Your own class then does its real job for a day, really timed, and makes or loses money. Monday is calm and Friday is brutal. Simple code usually gets through Monday, then falls behind somewhere in the middle of the week. That's when you go back and improve it.
+Once a station is built, it can open. Your own class then does its real job for a day, really timed, and either holds up or doesn't. Monday is calm and Friday is brutal. Simple code usually gets through Monday, then falls behind somewhere in the middle of the week. That's when you go back and improve it.
 
-Passing a level never depends on money.
+Passing a level never depends on how a day goes.
 
 ![A trading day: how long traders wait for an answer, and the orders waiting at each price](docs/images/floor.png)
 
@@ -53,6 +53,7 @@ That's 21 levels. There's also:
 ## When you're stuck
 - **Hints** give away a little more each time.
 - **Python to Java** shows the lines you'd write in Python next to their Java versions.
+- **Extra goals** reopen a level you've passed: no loops, no `null`, no garbage, and many more. Each one teaches a piece of Java and links to the page of the Java book that explains it.
 - **The Java book** explains the collections and the language: how each one works, how fast it is, and what each method returns. You can search it in Python words.
 - **Ask** is a chat with a small AI model that runs on your computer. It explains, but doesn't write the level for you. It's optional, and it can be wrong.
 

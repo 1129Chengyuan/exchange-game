@@ -23,7 +23,7 @@ public final class Scene5 extends Scene {
     @Override public String set() { return "5"; }
     @Override public String station() { return "Strategy"; }
     @Override public String title() { return "The big order"; }
-    @Override public String about() { return "A client agrees on a price for a very big order, and your strategy buys it minute by minute. Buy too much at once and you push the price up against yourself. You keep what's left of the agreed price, or pay what's missing."; }
+    @Override public String about() { return "A client agrees on a price for a very big order, and your strategy buys it minute by minute. Buy too much at once and you push the price up against yourself. On average you have to stay below the agreed price."; }
     @Override public String file() { return "Best"; }
     @Override public List<String> levels() { return List.of("5-1", "5-2", "5-3"); }
     @Override public String struggle() { return "first-steady-2"; }
@@ -104,13 +104,13 @@ public final class Scene5 extends Scene {
         double[] at = new double[minutes + 1], alone = new double[minutes + 1], you = new double[minutes + 1];
         List<Double> out = new ArrayList<>();
         s.end = END;
-        s.clock = String.format("One second here is about %.0f minutes. The graph is one day, and the money is the average of %d days like it.", 1 / step, days);
-        s.client(String.format("Harbor wants %,d ACME by %s", target, w.clock(minutes)),
-            String.format("They pay %.2f a share: the price now plus %s cents, what the next best desk asks. You also earn half a cent a share.", agreed / 100, allowed == (int) allowed ? "" + (int) allowed : "" + allowed));
+        s.clock = String.format("One second here is about %.0f minutes. The graph is one day, and the result is the average of %d days like it.", 1 / step, days);
+        s.client(String.format("Juniper wants %,d ACME by %s", target, w.clock(minutes)),
+            String.format("They pay %.2f a share: the price now plus %s cents, what the next best desk asks.", agreed / 100, allowed == (int) allowed ? "" + (int) allowed : "" + allowed));
         s.chart("Price of ACME", Unit.MONEY, true);
         s.wall(0, "BUY ACME", String.format("%,d", target), Tone.PLAIN);
         int done = 0;
-        double most = 0, share = 0;
+        double most = 0, share = 0, spent = 0;
         for (int m = 0; m < minutes; m++) {
             double t = OPEN + m * step;
             at[m] = t;
@@ -118,6 +118,8 @@ public final class Scene5 extends Scene {
             you[m] = shown.price[m];
             int was = done;
             done += shown.shares[m];
+            spent += shown.shares[m] * you[m];
+            if (done > 0) s.score(t, "Your average price so far", String.format("%.2f", spent / done / 100), spent / done > agreed ? Tone.BAD : Tone.BUY);
             for (int k = was / BLOCK; k < done / BLOCK; k++) out.add(t + step * (k - was / BLOCK) / Math.max(1, done / BLOCK - was / BLOCK));
             if (you[m] - alone[m] > most && shown.shares[m] > 0) { most = you[m] - alone[m]; share = shown.shares[m]; }
             double fee = (double) target / minutes * FEE / 100;
@@ -135,7 +137,7 @@ public final class Scene5 extends Scene {
         you[minutes] = shown.forced > 0 ? shown.forcedPrice : you[minutes - 1];
         s.line("price without you", Tone.PLAIN, at, alone);
         s.line("you pay", Tone.BUY, at, you);
-        s.line("agreed price", Tone.FACT, new double[] {0, CLOSE}, new double[] {agreed, agreed});
+        s.limit("agreed price", Tone.FACT, agreed);
         if (s.day == 4) s.mark(OPEN + 60 * step, "News: everyone trades", Tone.FACT);
         if (shown.forced > 0) s.mark(CLOSE - .1, String.format("%,d left at the bell", shown.forced), Tone.BAD);
         if (missing > 0) s.money(CLOSE, forced, "Bought in a panic at the bell");

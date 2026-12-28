@@ -31,7 +31,16 @@ public final class Runner {
     public record Outcome(String status, boolean passed, String json, String errorCodes) {}
 
     public Outcome run(Level level, List<Path> sources) throws IOException, InterruptedException {
-        return run(sources, level.limitSeconds() * HARD_LIMIT + 5L, (work, out) -> command(classes, work, level, out));
+        return run(sources, level.limitSeconds() * HARD_LIMIT + 5L, (work, out) -> {
+            List<String> c = command(classes, work, level, out);
+            if (level instanceof Extra) c.add(1, "-Dexchange.source=" + String.join(java.io.File.pathSeparator, own(sources).stream().map(p -> p.toAbsolutePath().toString()).toList()));
+            return c;
+        });
+    }
+
+    /** The player's files, without the game's own versions, which don't count toward a goal. */
+    private static List<Path> own(List<Path> sources) {
+        return sources.stream().filter(p -> !p.toString().contains("/levels/solutions/")).toList();
     }
 
     /** One station's day on the trading floor. */

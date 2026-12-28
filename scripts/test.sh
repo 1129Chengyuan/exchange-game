@@ -8,5 +8,6 @@ mkdir -p build/tests
 [ $# = 0 ] && "$J/bin/java" -cp build/classes:build/tests IdeTest | tail -3
 [ $# = 0 ] && "$J/bin/java" -cp build/classes:build/tests BookTest | tail -5
 [ $# = 0 ] && "$J/bin/java" -cp build/classes:build/tests LendTest | tail -5
+[ $# = 0 ] && "$J/bin/java" -cp build/classes:build/tests ExtraTest | tail -5
 [ $# = 0 ] && "$J/bin/java" -cp build/classes:build/tests FloorTest | tail -60
 exec "$J/bin/java" -cp build/classes:build/tests Check "$@"

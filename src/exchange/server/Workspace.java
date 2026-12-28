@@ -1,5 +1,6 @@
 package exchange.server;
 
+import exchange.core.Extra;
 import exchange.core.Level;
 import exchange.core.Levels;
 import java.io.IOException;
@@ -134,6 +135,7 @@ public final class Workspace {
 
     /** Whether this level asks the player to write or change this class, rather than only use it. */
     public boolean writes(Level l, String file) {
+        if (l instanceof Extra e) return writes(e.base(), file);
         return l.starter().containsKey(file) || l.adds().containsKey(file) || Files.exists(solutions.resolve(l.id()).resolve(file + ".java"));
     }
 
@@ -148,6 +150,7 @@ public final class Workspace {
             Level by = null;
             for (Level x : before(l)) if (writes(x, f)) by = x;
             if (by == null) continue;
+            if (l instanceof Extra) { out.put(f, by); continue; } // only the player's class from this level is measured
             Path p = path(l.folder(), f);
             if (!passed.contains(by.id()) || !Files.exists(p) || !withAdds(Files.readString(p), added(l, f)).equals(Files.readString(p))) out.put(f, by);
         }
@@ -158,10 +161,11 @@ public final class Workspace {
     public String outline(Level l, String file, Level by) {
         String s = "";
         for (Level x : before(l)) if (x.starter().containsKey(file)) s = x.starter().get(file);
-        return "// The game's own version is used until you pass " + by.id() + ", " + by.title() + ".\n// These are the methods you can call.\n" + withAdds(s, added(l, file));
+        return (l instanceof Extra ? "// The game's own version is used here, so that only your class from this level counts.\n" : "// The game's own version is used until you pass " + by.id() + ", " + by.title() + ".\n") + "// These are the methods you can call.\n" + withAdds(s, added(l, file));
     }
 
     private static List<Level> before(Level l) {
+        if (l instanceof Extra e) return before(e.base());
         return Levels.all().stream().takeWhile(x -> !x.id().equals(l.id())).filter(x -> x.folder().equals(l.folder())).toList();
     }
 
@@ -207,18 +211,34 @@ public final class Workspace {
         return notes;
     }
 
+    /** Starts extra goals from the code as it was at `at`, when the level passed, or as it is now if that's gone. */
+    public synchronized void copyPassed(Extra l, java.time.Instant at) throws IOException {
+        Level base = l.base();
+        String stamp = LocalDateTime.ofInstant(at, java.time.ZoneId.systemDefault()).format(STAMP);
+        List<String> owned = Levels.all().stream().filter(x -> x.folder().equals(base.folder())).flatMap(x -> x.files().stream()).toList();
+        for (String f : files(base.folder())) if (!owned.contains(f) && !Files.exists(path(l.folder(), f))) write(path(l.folder(), f), Files.readString(path(base.folder(), f)));
+        for (String f : l.files()) {
+            if (!writes(l, f)) continue;
+            Path to = path(l.folder(), f), from = path(base.folder(), f);
+            if (Files.exists(to)) continue;
+            for (Path p : list(historyDir(from))) if (p.getFileName().toString().compareTo(stamp + ".java") <= 0) from = p;
+            write(to, Files.readString(from));
+        }
+    }
+
     /** Everything to compile: the level's files, lent ones included, plus helper classes the player added. */
     public synchronized List<Path> sources(Level l, Set<String> passed) throws IOException {
         List<Path> out = new ArrayList<>();
         Map<String, Level> lent = lent(l, passed);
         for (String f : l.files()) out.add(lent.containsKey(f) ? official(solutions, l, f) : path(l.folder(), f));
         List<String> owned = Levels.all().stream().filter(x -> x.folder().equals(l.folder())).flatMap(x -> x.files().stream()).toList();
-        for (String f : files(l.folder())) if (!owned.contains(f)) out.add(path(l.folder(), f));
+        for (String f : files(l.folder())) if (!owned.contains(f) && !l.files().contains(f)) out.add(path(l.folder(), f));
         return out;
     }
 
     /** The official version of a file as it stood just before this level, or null. */
     public static Path official(Path solutions, Level l, String file) {
+        if (l instanceof Extra e) return official(solutions, e.base(), file);
         Path best = null;
         for (Level x : Levels.all()) {
             if (x.id().equals(l.id())) break;

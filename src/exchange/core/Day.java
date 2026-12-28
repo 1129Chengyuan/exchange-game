@@ -346,6 +346,9 @@ public final class Day {
         return problem == null && !goals.isEmpty() && goals.stream().noneMatch(g -> g.failed);
     }
 
+    /** Counts for a level's extra goals. */
+    List<Object> extras = List.of();
+
     Map<String, Object> result() {
         close();
         List<Object> ev = new ArrayList<>(), ch = new ArrayList<>();
@@ -353,7 +356,7 @@ public final class Day {
             "fields", e.fields, "panels", e.panels, "points", e.points, "bad", e.bad));
         for (Goal g : goals) ch.add(map("name", g.name, "ok", !g.failed, "detail", g.detail));
         return map("status", problem == null ? "ran" : "crash", "passed", passed(), "seed", seed, "goals", ch,
-            "scores", scores, "charts", charts, "problem", problem, "skipped", skipped, "events", ev);
+            "scores", scores, "extras", extras, "charts", charts, "problem", problem, "skipped", skipped, "events", ev);
     }
 
     private synchronized void printed(int b) {

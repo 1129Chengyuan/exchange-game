@@ -21,7 +21,7 @@ final class JournalDay {
         void close() throws IOException;
     }
 
-    private static final String[] CLIENTS = {"Harbor Fund", "Zoë", "City Pension, London", "Théo"};
+    private static final String[] CLIENTS = {"Juniper Fund", "Zoë", "City Pension, London", "Théo"};
 
     /** The brief's example. The first day opens with the same lines and the same crash. */
     private static final String FIRST = "SENT 1", SECOND = "FILL 1", TORN = "SE";

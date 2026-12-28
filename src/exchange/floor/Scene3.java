@@ -82,7 +82,7 @@ public final class Scene3 extends Scene {
 
         s.end = END;
         s.clock = String.format("One second here is %s millionths of a second.", exact(1e6 / slower));
-        s.client(String.format("Harbor wants %,d shares of ACME", each * ORDERS), "You earn half a cent a share. They pay the price you see. If the real price is higher, you pay the difference.");
+        s.client(String.format("Juniper wants %,d shares of ACME", each * ORDERS), "They pay the price your class shows. If the real price has already moved, that order was sent on an old price.");
         s.chart("Price of ACME", Unit.MONEY, true);
         double[] from = new double[count + 1], show = new double[count + 1];
         show[0] = real[0];
@@ -90,7 +90,7 @@ public final class Scene3 extends Scene {
         s.line("real price", Tone.PLAIN, in, real);
         s.line("you see", Tone.BUY, from, show);
         s.mark(NEWS, "ACME wins a giant chip deal", Tone.FACT);
-        s.wall(0, "Harbor buys", String.format("%,d", each * ORDERS), Tone.PLAIN);
+        s.wall(0, "Juniper buys", String.format("%,d", each * ORDERS), Tone.PLAIN);
         s.wall(NEWS, "ACME wins chip deal", "News", Tone.FACT);
         Tone[] tones = new Tone[count];
         for (int i = 0; i < count; i++) tones[i] = i > 0 && real[i] != real[i - 1] ? Tone.DEAL : Tone.PLAIN;
@@ -104,6 +104,7 @@ public final class Scene3 extends Scene {
         }
         s.view("ladders", "real", truth5, "yours", yours5, "orders", sold, "each", each);
         double paid = 0;
+        List<double[]> old = new ArrayList<>();
         int filled = 0;
         for (int k = 0; k < ORDERS; k++) {
             double t = 1 + k * .38;
@@ -117,11 +118,13 @@ public final class Scene3 extends Scene {
             s.money(t, fee, "Fees");
             if (cost > 0) s.money(t, -cost, "Paid for old prices");
             paid += cost;
+            if (cost > 0) old.add(new double[] {t, 1});
             filled++;
             s.dot(t, yours, truth, cost > 0 ? Tone.BAD : Tone.BUY);
             s.progress(t, filled / (double) ORDERS, String.format("%,d bought", filled * each));
-            if (t > NEWS + 2.6) s.wall(t, s.profit() < 0 ? String.format("-$%,.0f", -s.profit()) : String.format("ACME %.2f", truth / 100), filled * 2 + "%", s.profit() < 0 ? Tone.BAD : Tone.PLAIN);
+            if (t > NEWS + 2.6) s.wall(t, s.profit() < 0 ? "Prices too old" : String.format("ACME %.2f", truth / 100), filled * 2 + "%", s.profit() < 0 ? Tone.BAD : Tone.PLAIN);
         }
+        s.tally("Orders sent on an old price", old);
         int most = 0;
         double late = 0, total = 0;
         for (int i = 0; i < count; i++) {
@@ -134,7 +137,7 @@ public final class Scene3 extends Scene {
         s.number("Updates a second in the rush", String.format("%,.0f", 105 * slower));
         s.number("Most updates waiting", String.format("%,d", most));
         s.verdict(filled < ORDERS ? String.format("Your class showed no usable price for %d of %d orders, so the client bought those elsewhere.", ORDERS - filled, ORDERS)
-            : paid > 0 ? String.format("At its worst your class was %s millionths of a second behind the market. Orders sent on old prices cost you $%,.0f.", exact(late / slower * 1e6), paid)
+            : paid > 0 ? String.format("At its worst your class was %s millionths of a second behind the market. %,d of %,d orders were sent on an old price.", exact(late / slower * 1e6), old.size(), ORDERS)
             : "Your class kept up, so every order used the real price.");
     }
 

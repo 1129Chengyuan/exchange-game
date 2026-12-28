@@ -101,8 +101,8 @@ final class Feed {
     static boolean compare(Day day, View you, Book right, int levels, Day.Goal best, Day.Goal depth) {
         int bid = you.bestBid(), ask = you.bestAsk();
         day.line(Day.Tone.DIM, "Your view: best buyer " + price(bid) + ", best seller " + price(ask));
-        if (bid > 0) day.point("best buyer", bid);
-        if (ask > 0) day.point("best seller", ask);
+        day.point("best buyer", bid);
+        day.point("best seller", ask);
         boolean ok = best.expect(bid == right.bestBid(), "bestBid() gave " + bid + ", but should give " + right.bestBid());
         ok &= best.expect(ask == right.bestAsk(), "bestAsk() gave " + ask + ", but should give " + right.bestAsk());
         for (Side s : Side.values()) {

@@ -1,16 +1,17 @@
 # The trading floor
 The home screen is a map of the player's firm. Each main set is a station. Passing its levels builds it, and a built station can
-**open for business**: the player's own class does its real job for a day, and makes or loses money (`src/exchange/floor/Scene<set>.java`).
+**open for business**: the player's own class does its real job for a day, and holds up or doesn't (`src/exchange/floor/Scene<set>.java`).
 A station has a week. Monday is calm and Friday is brutal. A day is a success when its profit is above zero, and that opens the next day.
-The firm's profit is the sum over stations of the best profit on the hardest day each has beaten.
+Profit is only counted inside, to decide that. The player never sees dollars made or lost: they found the money pointless. Use `Shift.score` or
+`Shift.tally` for the big number the player's code controls, and `Shift.limit` for a line that never moves.
 
 ## Rules for a scene
 - Good code should make about $250 on Monday, rising to about $1,250 on Friday (bigger clients), so stations are comparable. Losses may be much larger.
 - Money comes only from what the player's code did or how long it really took. Never from luck: the same class gets the same result.
 - Correct but simple code should beat Monday, and usually lose somewhere around Tuesday to Thursday. A well-written class (the one in
   `levels/solutions/`) beats Friday with at least 3 times to spare in speed, or a clear margin in money.
-- Trouble must be unmistakable. A pile-up fills the screen; a loss is a big red number. The first demo was too gentle and the player saw nothing.
-- It must feel like finance: clients, prices, fees, dollars. Plain words, no jargon without an explanation. Sentence case. No em dashes.
+- Trouble must be unmistakable. A pile-up fills the screen; the big number turns red. The first demo was too gentle and the player saw nothing.
+- It must feel like finance: clients, prices, and shares, but no earnings. Plain words, no jargon without an explanation. Sentence case. No em dashes.
 - State facts, never a guess at the bug, and never how to fix it.
 - Player code can return null, junk, or throw. The scene must survive the first two. `Shift.create` handles the last.
 - Under 5 seconds for good code. Total stays under 4,000 queue items so the page is smooth.

@@ -109,7 +109,7 @@ public final class Scene7 extends Scene {
 
         s.end = END;
         s.clock = "One second here is a tenth of a second.";
-        s.client("Clients want 100 shares at a time, in " + (s.day <= 2 ? 4 : s.day == 3 ? 6 : 8) + " stocks", "You earn half a cent a share. If the price rises more than 8 cents while an order waits, you pay for the whole rise.");
+        s.client("Clients want 100 shares at a time, in " + (s.day <= 2 ? 4 : s.day == 3 ? 6 : 8) + " stocks", "An order is late if its price rises more than 8 cents while it waits.");
         s.chart("Cents gained today", Unit.NUMBER, false);
         double[] at = new double[200];
         for (int i = 0; i < at.length; i++) at[i] = i * END / at.length;
@@ -125,6 +125,7 @@ public final class Scene7 extends Scene {
 
         int fine = 0, late = 0, lost = 0, wrong = 0, most = 0;
         double paid = 0, longest = 0;
+        List<double[]> tooLate = new ArrayList<>(), broken = new ArrayList<>();
         Map<String, Integer> latest = new HashMap<>();
         List<double[]> crossed = new ArrayList<>();
         for (int i = 0; i < count; i++) {
@@ -134,6 +135,7 @@ public final class Scene7 extends Scene {
             boolean gone = done[i] == Double.MAX_VALUE || real.leftEarly && done[i] > CLOSE + .05;
             if (gone) {
                 lost++;
+                broken.add(new double[] {Math.max(c.t, CLOSE + .1), 1});
                 done[i] = END + 1;
                 s.money(Math.max(c.t, CLOSE + .1), -60, "Lost orders");
                 continue;
@@ -142,6 +144,7 @@ public final class Scene7 extends Scene {
             if (before == null || done[i] > done[before]) latest.put(stock, i);
             if (before != null && start[i] < done[before] - 1e-9) {
                 wrong++;
+                broken.add(new double[] {Math.min(done[i], END - .1), 1});
                 crossed.add(new double[] {start[i], lane[i]});
                 s.money(Math.min(done[i], END - .1), -50, "Wrong trades");
                 continue;
@@ -153,7 +156,7 @@ public final class Scene7 extends Scene {
             double was = k < 0 ? 0 : gained(k, c.t), is = k < 0 ? 0 : gained(k, t), cost = is - was > FREE_CENTS ? (is - was) * SHARES / 100 : 0;
             s.money(t, SHARES * .005, "Fees");
             fine++;
-            if (cost > 0) { late++; paid += cost; s.money(t, -cost, "Paid for waiting"); }
+            if (cost > 0) { late++; tooLate.add(new double[] {t, 1}); paid += cost; s.money(t, -cost, "Paid for waiting"); }
             if (k >= 0 && (cost > 0 ? late % 5 == 0 : fine % 12 == 0)) s.dot(t, Math.round(was), Math.round(is), cost > 0 ? Tone.BAD : Tone.BUY);
             if (fine % 10 == 0) s.progress(t, fine / (double) count, String.format("%,d orders filled", fine));
             if (cost > 0 && late % 40 == 0) s.wall(t, "Late orders", String.valueOf(late), Tone.BAD);
@@ -179,6 +182,8 @@ public final class Scene7 extends Scene {
         }
         List<Object> bad = new ArrayList<>();
         for (double[] x : crossed) bad.add(List.of(Shift.round(x[0]), (int) x[1]));
+        s.tally("Late orders", tooLate);
+        s.tally("Wrong or lost orders", broken);
         s.view("workers", "step", STEP, "workers", workers, "stocks", List.of(news.get(0), news.get(1), news.get(2), "Other stocks"), "wrong", bad);
 
         s.number("Threads that handled orders", String.valueOf(rows.size()));
@@ -190,9 +195,9 @@ public final class Scene7 extends Scene {
         List<String> say = new ArrayList<>();
         if (real.twice > 0) say.add(String.format("%,d orders were handled more than once.", real.twice));
         if (wrong > 0) say.add(String.format("%,d orders started before an earlier order for the same stock was finished.", wrong));
-        if (real.hung) say.add("Your workers stopped making progress, and close() hadn't returned 3 seconds later. The exchange fines you $1,000 for staying open.");
+        if (real.hung) say.add("Your workers stopped making progress, and close() hadn't returned 3 seconds later.");
         if (lost > 0) say.add(String.format("%,d orders were never handled%s.", lost, real.leftEarly && !real.hung ? ", because close() returned before they were" : ""));
-        if (late > 0) say.add(String.format("%,d orders waited while their price rose, which cost you $%,.0f.", late, paid));
+        if (late > 0) say.add(String.format("%,d orders waited while their price ran away.", late));
         if (say.isEmpty()) say.add("Every order was handled in sequence, before its price ran away.");
         if (real.twice > 0) s.money(END - .1, -50.0 * real.twice, "Wrong trades");
         if (real.hung) { s.money(END - .1, -1_000, "Fine for not closing"); s.mark(END - 1, "Still not closed", Tone.BAD); }

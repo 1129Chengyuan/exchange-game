@@ -13,7 +13,7 @@ import java.util.function.Function;
 record Step(Order sent, Report report, List<Report.Fill> statement, Function<Truth, Object> question, String call, String note) {
 
     static Step sent(long id, Side side, String stock, int price, int shares, String note) {
-        return new Step(new Order(id, "Harbor Fund", stock, side, price, shares), null, null, null,
+        return new Step(new Order(id, "Juniper Fund", stock, side, price, shares), null, null, null,
             "sent(id=" + id + ", side=" + side + ", stock=" + stock + ", price=" + price + ", shares=" + shares + ")", note);
     }
 

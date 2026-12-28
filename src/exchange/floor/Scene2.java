@@ -54,7 +54,7 @@ public final class Scene2 extends Scene {
     @Override public void play(Shift s) {
         int d = s.day - 1;
         List<Order> morning = new ArrayList<>();
-        for (int i = 1; i <= MORNING; i++) morning.add(new Order(i, "Harbor", "BOLT", i % 2 == 0 ? Side.BUY : Side.SELL, 4000, 100));
+        for (int i = 1; i <= MORNING; i++) morning.add(new Order(i, "Juniper", "BOLT", i % 2 == 0 ? Side.BUY : Side.SELL, 4000, 100));
 
         // First the day itself, with the tracker's own answers deciding what is ordered.
         Calls you = open(s, morning);
@@ -83,7 +83,7 @@ public final class Scene2 extends Scene {
             says.add(a[0]);
             asked.add(n);
             if (n == 0) continue;
-            Order o = new Order(id, "Harbor", "ACME", Side.BUY, 2600, n);
+            Order o = new Order(id, "Juniper", "ACME", Side.BUY, 2600, n);
             you.sent(o);
             List<Object> mine = new ArrayList<>();
             traded.put(id, mine);
@@ -129,9 +129,9 @@ public final class Scene2 extends Scene {
 
         s.end = END;
         s.clock = String.format("One second here is %s thousandths of a second.", exact(1e3 / SLOWER[d]));
-        s.client("Harbor wants exactly 100,000 shares of ACME", "You earn " + Shift.round(.25 * s.day) + " cents a share. Shares you're missing at the end cost 60 cents more each, and extra shares are sold at a loss of 60 cents.");
+        s.client("Juniper wants exactly 100,000 shares of ACME", "The program buys whatever your tracker says is still missing. A wrong count means the wrong number of shares.");
         s.chart("Shares of ACME", Unit.SHARES, true);
-        s.wall(0, "Harbor buys", "100,000", Tone.PLAIN);
+        s.wall(0, "Juniper buys", "100,000", Tone.PLAIN);
         if (d > 0) s.mark(.6, "Some reports come late or twice", Tone.FACT);
         s.mark(STOP, "Last orders", Tone.DIM);
         trades.sort(Comparator.comparingDouble(x -> x[0]));
@@ -178,14 +178,17 @@ public final class Scene2 extends Scene {
             tiles.add(exchange.core.Day.map("t", placed.get(order)[0], "shares", (int) placed.get(order)[1], "real", real, "says", yours, "cancelled", Shift.round(over)));
         });
         s.view("tiles", "orders", tiles);
-        for (double t = 1; t < END - 1; t++) {
+        for (int k = 10; k < (END - 1) * 10; k++) { // ten times a second, so the number matches the graph
+            double t = k / 10.0;
             int mine = Shift.last(when, t), yours = Shift.last(at, t);
             double gap = yours < 0 || mine < 0 ? 0 : v[yours] - own[mine];
             boolean wrong = Math.abs(gap) > 4000;
             s.table(t, "Now", List.of(List.of("You own", String.format("%,.0f", mine < 0 ? 0 : own[mine])), List.of("Your tracker says", String.format("%,.0f", yours < 0 ? 0 : v[yours]))));
-            if (t > 2) s.wall(t, wrong ? "Off by" : "Harbor buys", wrong ? String.format("%,.0f", Math.abs(gap)) : String.format("%.0f%%", 100 * own[Math.max(0, mine)] / TARGET), wrong ? Tone.BAD : Tone.PLAIN);
+            s.score(t, "Your count is off by", String.format("%,.0f", Math.abs(gap)), wrong ? Tone.BAD : Math.abs(gap) < 1 ? Tone.BUY : Tone.PLAIN);
+            if (t > 2 && k % 10 == 0) s.wall(t, wrong ? "Off by" : "Juniper buys", wrong ? String.format("%,.0f", Math.abs(gap)) : String.format("%.0f%%", 100 * own[Math.max(0, mine)] / TARGET), wrong ? Tone.BAD : Tone.PLAIN);
         }
         long bought = Math.round(own[own.length - 1]), wrong = bought - TARGET;
+        s.score(END - .5, "Your count is off by", String.format("%,.0f", Math.abs(v[v.length - 1] - bought)), Math.round(v[v.length - 1]) == bought ? Tone.BUY : Tone.BAD);
         if (wrong < 0) s.money(END - .5, wrong * PENALTY, "Buying the rest at the end");
         if (wrong > 0) s.money(END - .5, -wrong * PENALTY, "Selling shares you didn't need");
         if (wrong != 0) s.wall(END - .5, wrong < 0 ? "Missing" : "Too many", String.format("%,d", Math.abs(wrong)), Tone.BAD); else s.wall(END - .5, "Exactly", "100,000", Tone.BUY);
@@ -194,9 +197,9 @@ public final class Scene2 extends Scene {
         s.number("Fills reported twice", String.format("%,d", twice));
         s.number("Time for one call", String.format("%,.0f billionths of a second", total / count));
         s.number("Most calls waiting", String.format("%,d", most));
-        s.verdict(wrong != 0 ? String.format("Harbor wanted 100,000 shares and you bought %,d, because the program trusted your tracker's count. The %,d %s cost $%,.0f.", bought, Math.abs(wrong), wrong < 0 ? "missing ones" : "extra ones", Math.abs(wrong) * PENALTY)
-            : slow > 0 ? String.format("The count was right, but %,d answers came late, up to %s millionths of a second. The price had moved by then, which cost $%,.0f.", late, exact(worst / SLOWER[d] * 1e6), slow)
-            : "Your tracker's count was right, so you bought exactly what Harbor wanted.");
+        s.verdict(wrong != 0 ? String.format("Juniper wanted 100,000 shares and you bought %,d, because the program trusted your tracker's count. That's %,d too %s.", bought, Math.abs(wrong), wrong < 0 ? "few" : "many")
+            : slow > 0 ? String.format("The count was right, but %,d answers came late, up to %s millionths of a second. The price had moved by then.", late, exact(worst / SLOWER[d] * 1e6))
+            : "Your tracker's count was right, so you bought exactly what Juniper wanted.");
     }
 
     private static String exact(double v) { return v >= 10 ? String.format("%,.0f", v) : v >= 1 ? String.format("%.1f", v) : String.format("%.2f", v); }

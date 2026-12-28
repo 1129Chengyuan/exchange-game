@@ -30,6 +30,10 @@ public final class Child {
                 }
                 if (!d.passed()) return;
             }
+            String code = System.getProperty("exchange.source", "");
+            if (level instanceof Extra e && !code.isEmpty()) try {
+                days[0].extras = e.measure(java.util.Arrays.stream(code.split(java.io.File.pathSeparator)).map(Path::of).toList());
+            } catch (Throwable t) { if (Explain.frame(t.getStackTrace()) != null) days[0].crash(t); else broken[0] = t; }
         }, "market");
         worker.setDaemon(true);
         worker.start();

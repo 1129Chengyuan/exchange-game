@@ -43,7 +43,7 @@ public final class Scene4 extends Scene {
     @Override public String set() { return "4"; }
     @Override public String station() { return "Router"; }
     @Override public String title() { return "The outage"; }
-    @Override public String about() { return "Clients send you orders, and your router splits each one between four exchanges. You earn half a cent a share. Pay more than the best price, or lose time on an exchange that isn't answering, and the difference is yours to pay."; }
+    @Override public String about() { return "Clients send you orders, and your router splits each one between four exchanges. Every share should get the best price there is, and none should get stuck at an exchange that isn't answering."; }
     @Override public String file() { return "Router"; }
     @Override public List<String> levels() { return List.of("4-1", "4-2", "4-3"); }
     @Override public String struggle() { return "first-router-2"; }
@@ -156,13 +156,14 @@ public final class Scene4 extends Scene {
 
         s.end = END;
         s.clock = "Each second is about one client order. What counts here is where they go, not how fast your code is.";
-        s.client(String.format("%d clients want %,d ACME each", ORDERS, size), "You earn half a cent a share. They pay the best price there is when they ask, fees included. If you pay more, the difference is yours.");
+        s.client(String.format("%d clients want %,d ACME each", ORDERS, size), "They want the best price there is when they ask, fees included.");
         s.chart("Average cost of a share, with fees", Unit.MONEY, true);
         s.wall(0, "ACME orders", String.valueOf(ORDERS), Tone.PLAIN);
         double[] at = new double[ORDERS], ideal = new double[ORDERS], yours = new double[ORDERS];
         Set<Integer> down = new HashSet<>();
+        List<double[]> tooLate = new ArrayList<>();
         int lateShares = 0, extraShares = 0, dead = 0;
-        double over = 0, lost = 0, mid = 2500;
+        double lost = 0, mid = 2500;
 
         for (int k = 0; k < ORDERS; k++) {
             double t = .8 + k * GAP;
@@ -229,9 +230,9 @@ public final class Scene4 extends Scene {
             if (dear > 0) s.money(done, -dear, "Paid more than the best price");
             if (missed > 0) s.money(done, -lateCost, "Shares bought too late");
             if (surplus > 0) s.money(done, -surplusCost, "Bought shares nobody ordered");
-            over += dear;
             lost += lateCost;
             lateShares += missed;
+            tooLate.add(new double[] {done, missed});
             extraShares += surplus;
             List<Object> places = new ArrayList<>();
             for (int v = 0; v < 4; v++) {
@@ -247,7 +248,7 @@ public final class Scene4 extends Scene {
             boolean bad = dear + lateCost + surplusCost > size * .005;
             s.dot(done, fair, yours[k], bad ? Tone.BAD : Tone.BUY);
             s.progress(done, (k + 1) / (double) ORDERS, String.format("%d of %d orders done", k + 1, ORDERS));
-            if (breaks < 0) s.wall(done, s.profit() < 0 ? String.format("-$%,.0f", -s.profit()) : String.format("ACME %.2f", fair / 100), bad ? "Late" : "Filled", bad ? Tone.BAD : Tone.PLAIN);
+            if (breaks < 0) s.wall(done, String.format("ACME %.2f", fair / 100), bad ? "Late" : "Filled", bad ? Tone.BAD : Tone.PLAIN);
             List<List<String>> rows = new ArrayList<>();
             for (int v = 0; v < 4; v++) rows.add(List.of(NAMES.get(v), String.format("%+.1f¢ fee", FEES[v] / 10.0), down.contains(v) ? "not answering" : "open"));
             s.table(done, "Exchanges", rows);
@@ -255,14 +256,17 @@ public final class Scene4 extends Scene {
 
         s.line("best price there was", Tone.PLAIN, at, ideal);
         s.line("you paid", Tone.BUY, at, yours);
+        s.tally("Shares bought too late", tooLate);
         s.view("split", "names", NAMES, "orders", seen);
         double all = (double) ORDERS * size;
-        s.number("Paid above the best price", String.format("%.2f cents a share", over * 100 / all));
+        double above = 0;
+        for (int k = 0; k < ORDERS; k++) above += yours[k] - ideal[k];
+        s.number("Paid above the best price", String.format("%.2f cents a share", above / ORDERS));
         s.number("Shares bought too late", String.format("%,d of %,.0f", lateShares, all));
         s.number("Shares sent to an exchange that was down", String.format("%,d", dead));
         if (extraShares > 0) s.number("Shares nobody ordered", String.format("%,d", extraShares));
         if (nonsense > 0) s.number("Answers that couldn't be used", String.format("%,d", nonsense));
-        s.verdict(lateShares > 0 ? String.format("%,d shares weren't bought when the client asked. By the time they were, the price was %d cents higher, and that cost you $%,.0f.", lateShares, late, lost)
+        s.verdict(lateShares > 0 ? String.format("%,d shares weren't bought when the client asked. By the time they were, the price was %d cents higher.", lateShares, late)
             : "Every share was bought while the client's price was still there.");
     }
 

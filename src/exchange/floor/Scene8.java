@@ -60,7 +60,7 @@ public final class Scene8 extends Scene {
     @Override public String set() { return "8"; }
     @Override public String station() { return "The whole firm"; }
     @Override public String title() { return "Everything at once"; }
-    @Override public String about() { return "Your whole system buys 20,000 ACME for one client, on three exchanges at once. You earn 2 cents a share on Monday and 10 on Friday. Paying too much, buying shares twice, or not finishing comes out of your pocket."; }
+    @Override public String about() { return "Your whole system buys 20,000 ACME for one client, on three exchanges at once. It has to finish on time, buy no share twice, and stay close to the best price."; }
     @Override public String file() { return "ExecutionSystem"; }
     @Override public List<String> levels() { return List.of("8-1", "8-2", "8-3"); }
     @Override public String struggle() { return "second-level-3"; }
@@ -386,7 +386,7 @@ public final class Scene8 extends Scene {
         private void scenery(double[] took, double slower) {
             s.end = END;
             s.clock = String.format("Each minute of the day takes half a second here. Your code's real times are shown %,.0f times slower.", slower);
-            s.client("Harbor wants 20,000 shares of ACME in 40 minutes", String.format("You earn %d cents a share. They pay the best price on the market each minute. Whatever you pay above it is yours to cover.", 2 * s.day));
+            s.client("Juniper wants 20,000 shares of ACME in 40 minutes", "Not one share more, not one less, and close to the best price on the market.");
             s.chart("Price of ACME", Unit.MONEY, false);
             int count = in.length;
             double[] best = new double[count];
@@ -427,6 +427,8 @@ public final class Scene8 extends Scene {
         private void show(int m, double t, boolean dies) {
             if (total > 0) { times.add(t); averages.add(cost / total); }
             s.progress(t, Math.min(1, total / (double) TARGET), String.format("%,d bought", total));
+            s.score(t, "Shares still to buy", String.format("%,d", Math.max(0, TARGET - total)), total >= TARGET ? Tone.BUY : Tone.PLAIN);
+            s.score(t, "Shares nobody ordered", String.format("%,d", extra), extra > 0 ? Tone.BAD : Tone.BUY);
             List<List<String>> rows = new ArrayList<>();
             for (int v = 0; v < 3; v++) rows.add(List.of(NAMES.get(v), today.open(v, t) ? String.format("%.2f", real.books[v].asks.firstKey() / 100.0) : "closed", String.format("%,d bought", bought[v])));
             s.table(t, "The exchanges", rows);
@@ -441,9 +443,10 @@ public final class Scene8 extends Scene {
             double t = at(MINUTES - 1) + .4;
             int missing = Math.max(0, TARGET - total);
             s.view("system", "names", NAMES, "minutes", frames, "target", TARGET, "journal", s.day >= 4, "remembers", remembers);
+            s.score(t, "Shares still to buy", String.format("%,d", missing), missing > 0 ? Tone.BAD : Tone.BUY);
             if (missing > 0) s.money(t, -missing * PENALTY * s.day, "Never bought");
             s.line("your average", Tone.BUY, times.stream().mapToDouble(x -> x).toArray(), averages.stream().mapToDouble(x -> x).toArray());
-            s.wall(t, missing > 0 ? "Not finished" : extra > 0 ? "Too many" : "All bought", String.format("%s$%,.0f", s.profit() < 0 ? "-" : "", Math.abs(s.profit())), s.profit() > 0 ? Tone.BUY : Tone.BAD);
+            s.wall(t, missing > 0 ? "Not finished" : extra > 0 ? "Too many" : "All bought", missing > 0 ? String.format("%,d", missing) : extra > 0 ? String.format("+%,d", extra) : "20,000", s.profit() > 0 ? Tone.BUY : Tone.BAD);
             int most = 0;
             double sum = 0;
             for (int i = 0; i < in.length; i++) { most = Math.max(most, i - Shift.last(out, in[i])); sum += took[i]; }
@@ -457,8 +460,8 @@ public final class Scene8 extends Scene {
             if (!today.deaths.isEmpty() && !remembers) facts.add("Your class has no start and unanswered methods yet, so each new copy of the program began the client's order again from zero.");
             else if (forgotten > 0) facts.add(String.format("After a crash your system had forgotten up to %,d shares it had already bought.", forgotten));
             if (most > 60) facts.add(String.format("At its worst %,d price updates were waiting, so it was working with old prices.", most));
-            if (extra > 0) facts.add(String.format("It bought %,d shares nobody ordered, and selling them again lost $%.2f each.", extra, PENALTY * s.day));
-            if (missing > 0) facts.add(String.format("%,d shares were never bought, and each one costs you $%.2f.", missing, PENALTY * s.day));
+            if (extra > 0) facts.add(String.format("It bought %,d shares nobody ordered.", extra));
+            if (missing > 0) facts.add(String.format("%,d shares were never bought.", missing));
             if (dead > 0) facts.add(String.format("%d orders went to %s while it was closed.", dead, NAMES.get(today.closed)));
             if (blind > 0) facts.add(String.format("For %d minutes it worked with the prices of an exchange that it had missed an update from.", blind));
             if (refused > 0) facts.add(String.format("The exchanges refused %d orders that broke a rule, such as a used id or a price over the limit.", refused));

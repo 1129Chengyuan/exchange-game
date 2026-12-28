@@ -195,6 +195,9 @@ final class Market {
                 case CHANGE -> change(s);
                 default -> { return; } // prices and depth are checked after every call anyway
             }
+            // After this call. 0 means nobody is waiting on that side, and the line stops there.
+            day.point("best buyer", ref.bestBid());
+            day.point("best seller", ref.bestAsk());
             if (stage < 2) return;
             int bid = you.bestBid(), ask = you.bestAsk();
             view.expect(bid == ref.bestBid(), "bestBid() returned " + bid + ". It should be " + ref.bestBid());
@@ -220,8 +223,7 @@ final class Market {
             boolean buy = o.side() == Side.BUY, market = s.kind == Kind.MARKET;
             seen.add(o);
             day.event(o.trader() + (buy ? " wants to buy " : " wants to sell ") + o.shares() + (market ? " now, at any price" : (buy ? " for up to " : " for at least ") + Day.money(o.price())));
-            day.led(buy ? Tone.BUY : Tone.SELL, o.trader() + (buy ? " BUYS" : " SELLS"), market ? "ANY PRICE" : Day.money(o.price()));
-            int bid = ref.bestBid(), ask = ref.bestAsk();
+            day.led(buy ? Tone.BUY : Tone.SELL, o.trader() + " WANTS", (buy ? "BUY " : "SELL ") + (market ? "NOW" : Day.money(o.price())));
             @SuppressWarnings("unchecked") List<Trade> yours = (List<Trade>) s.on(you), right = (List<Trade>) s.on(ref);
             String name = market ? "submitMarket" : "submit";
             if (yours == null) { orders.fail(name + " returned null. When nothing trades, return an empty list"); return; }
@@ -232,10 +234,8 @@ final class Market {
                 day.led(Tone.DEAL, "TRADE " + Day.money(yours.getFirst().price()), yours.stream().mapToInt(Trade::shares).sum() + "");
                 day.point("your trades", yours.getFirst().price());
             } else if (!right.isEmpty()) day.line(Tone.DIM, "Your code made no trade");
-            if (bid > 0) day.point("best buyer", bid);
-            if (ask > 0) day.point("best seller", ask);
             if (yours.equals(right)) {
-                if (left > 0) day.line(Tone.DIM, market ? "Nobody is left to trade with, so " + left + " are dropped" : right.isEmpty() ? "No match, so the order waits" : "The other " + left + " wait");
+                if (left > 0) day.line(Tone.DIM, market ? "Nobody is left to trade with, so " + left + " are dropped" : right.isEmpty() ? "No match, so the order should wait" : "The other " + left + " should wait");
                 return;
             }
             // Which order was chosen comes first. Price and size are details of the trade.

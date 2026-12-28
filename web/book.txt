@@ -118,6 +118,7 @@ setup: Map<String, Integer> d = new HashMap<>(Map.of("a", 1, "b", 2));
 > d.values() | d.values() | All values. | O(1) | [1, 2]
 > d.entrySet() | d.items() | All pairs, to loop over. | O(1) | [a=1, b=2]
 > d.values().removeIf(v -> v < 2); | d = {k: v for k, v in d.items() if not v < 2} | Removes pairs by value. The same works on `keySet()` and `entrySet()`. | O(n) | d: {b=2}
+> d.put("a", 5) | old = d.get("a"); d["a"] = 5 | It also gives back the value it replaced, or `null` if the key is new. So you can store the new one and compare it with the old one in one step. | O(1) | 1
 ex: Loop over keys and values
   for k, v in d.items():
       print(k, v)
@@ -141,9 +142,41 @@ ex: Counter
   Map<String, Integer> counts = new HashMap<>();
   for (String w : words) counts.merge(w, 1, Integer::sum);
 .
+ex members: One map with a small class, instead of three maps
+  ages, cities, visits = {}, {}, {}
+  # becomes one dict of objects
+  guests = defaultdict(Guest)
+  guests["Mia"].visits += 1
+---
+  // Three maps with the same key need three lookups,
+  // and one can miss a key the others have.
+  static class Guest {
+      int age;
+      String city = "";
+      int visits;
+  }
+  static void main() {
+      Map<String, Guest> guests = new HashMap<>();
+      Guest mia = guests.computeIfAbsent("Mia", name -> new Guest());
+      mia.age = 30;
+      mia.visits++;  // the object in the map changes, so there's no need to put it back
+  }
+.
+ex: An empty collection when the key is missing
+  for n in groups.get("Mia", []):
+      print(n)
+---
+  Map<String, List<Integer>> groups = new HashMap<>();
+  // One lookup and no null. With nothing to loop over, the loop just doesn't run.
+  for (int n : groups.getOrDefault("Mia", List.of())) {
+      System.out.println(n);
+  }
+.
 ! `int n = d.get("z");` crashes with a `NullPointerException` when the key is missing, because `null` can't become an `int`. `d.get("z").toString()` crashes too, and so does reading any field or method of a missing value. Check for `null` first, or use `getOrDefault`.
 ! The key's class needs a matching `equals` and `hashCode`. Strings, numbers, enums, and records have them. Your own classes don't until you write them.
 ! Never change an object while it's a key. Its bucket no longer fits, and the map can't find it.
+! A map keeps every key and value in memory until you remove them, even if nobody asks for them again. In a program that runs for a long time, remove what's finished. `d.keySet().removeIf(k -> k.startsWith("old"))` removes every pair whose key passes the test.
+! `getOrDefault` never stores the default, so anything you add to that default is lost. To store it, use `computeIfAbsent`.
 ret: Map.get(Object key) | V | `null` if the key isn't there.
 ret: Map.getOrDefault(Object key, V other) | V | `other` if the key isn't there.
 ret: Map.put(K key, V value) | V | The old value, or `null` if the key is new.
@@ -202,7 +235,10 @@ setup: TreeMap<Integer, String> t = new TreeMap<>(Map.of(10, "a", 20, "b", 30, "
 > t.higherKey(20) | t.keys()[t.bisect_right(20)] | The smallest key above 20, or `null`. | O(log n) | 30
 > t.headMap(20, true) | {k: v for k, v in t.items() if k <= 20} | The part with keys up to 20. `true` includes 20 itself. It's a window, not a copy. | O(1) | {10=a, 20=b}
 > t.tailMap(20, false) | {k: v for k, v in t.items() if k > 20} | The part with keys above 20. | O(1) | {30=c}
+> t.subMap(10, true, 30, false) | {k: v for k, v in t.items() if 10 <= k < 30} | The part between two keys. Each `true` or `false` says whether that key itself is included. | O(1) | {10=a, 20=b}
+> t.headMap(30, true).descendingMap().values().stream().limit(2).toList() | [t[k] for k in reversed(t) if k <= 30][:2] | The two values at or below 30 that are nearest to it, nearest first. | O(log n) to get there | [c, b]
 > t.descendingMap() | dict(reversed(t.items())) | The same map, largest key first. | O(1) | {30=c, 20=b, 10=a}
+> t.entrySet().stream().limit(2).map(e -> e.getKey() + e.getValue()).toList() | [f"{k}{v}" for k, v in islice(t.items(), 2)] | The first two pairs, in the order of the keys. `limit` stops there, so a big map costs no more. | O(log n + k) | [10a, 20b]
 > t.put(15, "x"); | t[15] = "x" | Everything a `HashMap` can do works here too, in O(log n). | O(log n) | t: {10=a, 15=x, 20=b, 30=c}
 ex: Largest key first
   # keep the keys negative, or read from the end
@@ -212,6 +248,24 @@ ex: Largest key first
   down.put(30, "c");
   System.out.println(down.firstKey());  // 30
 .
+ex: Records as keys, sorted by several parts
+  rooms = SortedDict()
+  rooms[(floor, number)] = name
+---
+  record Room(String hotel, int floor, int number) {}
+  TreeMap<Room, String> rooms = new TreeMap<>(
+      Comparator.comparingInt(Room::floor).thenComparingInt(Room::number));
+  rooms.put(new Room("Sea", 1, 4), "Mia");
+  rooms.put(new Room("Sea", 2, 1), "Leo");
+  rooms.put(new Room("Sea", 2, 7), "Ada");
+  // To search, make a key with the values you're looking for.
+  Room at = new Room("Sea", 2, 5);
+  System.out.println(rooms.get(rooms.floorKey(at)));  // Leo
+  Room low = new Room("Sea", 2, 0);  // below every room on floor 2
+  System.out.println(rooms.floorKey(low).floor());  // 1
+.
+! Two keys are the same to a `TreeMap` when its comparator returns 0. It never calls `equals`, so a part the comparator leaves out makes no difference.
+! `floorKey` and `ceilingKey` return the nearest key of the whole map. If your keys have several parts, check that the others are the ones you wanted, such as the floor of the room.
 ! Declare the variable as `TreeMap`. As a plain `Map` it has no `firstKey` or `floorKey`.
 ! With a reversed comparator, `firstKey` is the largest key, and `floorKey` and `ceilingKey` swap too. They follow the map's own order.
 ! `size()` of a `headMap` or `tailMap` counts the keys one by one, so it's O(n).
@@ -225,6 +279,7 @@ ret: TreeMap.higherKey(K key) | K | The nearest key strictly after, or `null`.
 ret: TreeMap.floorEntry(K key) | Map.Entry<K, V> | Like `floorKey`, with the value. `ceilingEntry()` too.
 ret: TreeMap.headMap(K to, boolean included) | NavigableMap<K, V> | A view of everything before `to`.
 ret: TreeMap.tailMap(K from, boolean included) | NavigableMap<K, V> | A view of everything after `from`.
+ret: TreeMap.subMap(K from, boolean included, K to, boolean included) | NavigableMap<K, V> | A view of everything between.
 ret: TreeMap.descendingMap() | NavigableMap<K, V> | A backwards view.
 see: HashMap, Comparator, TreeSet, PriorityQueue
 
@@ -423,8 +478,61 @@ setup: int[] a = {3, 1, 2};
 > Arrays.stream(a).max().getAsInt() | max(a) | The largest. | O(n) | 3
 > new int[2][3].length | len([[0] * 3 for _ in range(2)]) | A grid of 2 rows and 3 columns. Read it with `grid[row][col]`. | O(rows * columns) | 2
 > Arrays.binarySearch(new int[] {10, 20, 30}, 20) | bisect.bisect_left([10, 20, 30], 20) | The position in a sorted array. If it's missing, a negative number. | O(log n) | 1
+ex members: Keep your own copy
+  class Team:
+      def __init__(self, ages):
+          self.ages = ages[:]
+---
+  class Team {
+      private final int[] ages;
+      Team(int[] ages) {
+          // Without clone(), this would be the caller's array under a second name,
+          // and the caller could still change the numbers in it.
+          this.ages = ages.clone();
+      }
+      int first() { return ages[0]; }
+  }
+.
+ex: Remember only the last few numbers
+  last = deque(maxlen=3)
+  for n in [5, 6, 7, 8]:
+      last.append(n)
+---
+  int[] last = new int[3];
+  int count = 0;
+  for (int n : new int[] {5, 6, 7, 8}) {
+      last[count % last.length] = n;  // positions 0, 1, 2, then 0 again
+      count++;
+  }
+  System.out.println(Arrays.toString(last));  // [8, 6, 7]
+.
+ex: Several arrays instead of a list of objects
+  names = ["Mia", "Leo"]
+  ages = [30, 25]
+---
+  // Person number i is at position i in both. The ages are plain numbers, not objects.
+  String[] names = {"Mia", "Leo"};
+  int[] ages = {30, 25};
+  int i = 1;
+  System.out.println(names[i] + " " + ages[i]);  // Leo 25
+.
+ex: Use an array as a circle
+  q.append(7)
+  q.popleft()
+---
+  int[] ring = new int[4];
+  int first = 3, count = 0;       // where the oldest is, and how many there are
+  for (int x = 7; x < 10; x++) {  // add at the back: positions 3, 0, 1
+      ring[(first + count) % ring.length] = x;
+      count++;
+  }
+  int oldest = ring[first];       // 7
+  first = (first + 1) % ring.length;  // drop it: only the start moves, to 0
+  count--;
+.
 ! `a == b` asks whether they're the same array. Use `Arrays.equals`.
 ! `Arrays.sort` can't sort an `int[]` with a comparator. For largest first, sort it and read it backwards, or use an `Integer[]`.
+! `Arrays.copyOf` keeps every position. In a circle that has gone past the end, the oldest isn't at 0, so copy the elements one by one, oldest first.
 ret: static Arrays.sort(int[] array) | void | It sorts the array itself.
 ret: static Arrays.toString(int[] array) | String | Text you can read. Printing the array directly doesn't give that.
 ret: static Arrays.fill(int[] array, int value) | void |
@@ -503,6 +611,7 @@ setup: List<Person> people = new ArrayList<>(List.of(new Person("Mia", 30), new 
 > Comparator.<Integer>naturalOrder().compare(3, 5) | (3 > 5) - (3 < 5) | The normal order: numbers up, text from A to Z. | O(1) | -1
 > Comparator.<Integer>reverseOrder().compare(3, 5) | (5 > 3) - (5 < 3) | The normal order turned around. | O(1) | 1
 > new TreeMap<Integer, String>(Comparator.reverseOrder()) | SortedDict(neg) | A map with its largest key first. | O(1) | {}
+> people.sort(Comparator.comparingInt(Person::age).reversed().thenComparing(Person::name, Comparator.reverseOrder())); | people.sort(key=lambda p: (p.age, p.name), reverse=True) | `thenComparing` can also take a key and the order to use for that key. | O(n log n) | people: [Mia 30, Ada 30, Leo 25]
 ex: Sort a map's entries by value
   sorted(d.items(), key=lambda e: e[1], reverse=True)
 ---
@@ -643,6 +752,8 @@ setup: int a = 7, b = 2;
 > Math.round(2.6) | round(2.6) | The nearest whole number, as a `long`. | | 3
 > Math.sqrt(9) | math.sqrt(9) | The square root. | | 3.0
 > Math.clamp(12, 0, 10) | max(0, min(12, 10)) | Keeps a number between two limits. | | 10
+> Math.toIntExact(5_000L) | 5_000 | A `long` as an `int`. If it doesn't fit, it throws an `ArithmeticException`. | | 5000
+> (int) 5_000_000_000L | 705032704 | A cast says nothing if the number doesn't fit. You get a wrong number. | | 705032704
 > a++; | a += 1 | Adds 1. `a--` subtracts 1. | | a: 8
 > Integer.parseInt("42") | int("42") | Text to a number. Throws a `NumberFormatException` if it isn't one. | | 42
 > Double.parseDouble("2.5") | float("2.5") | Text to a `double`. | | 2.5
@@ -658,6 +769,8 @@ ret: static Math.abs(int a) | int | A `long` or `double` if you give it one.
 ret: static Math.round(double x) | long | Not an `int`.
 ret: static Math.floor(double x) | double | Still a `double`. `ceil` too.
 ret: static Math.floorMod(int a, int b) | int | Like Python's `%`.
+ret: static Math.ceilDiv(int a, int b) | int | Divides and rounds up.
+ret: static Math.toIntExact(long x) | int | Throws if it doesn't fit.
 ret: static Math.pow(double a, double b) | double |
 ret: static Math.sqrt(double x) | double |
 ret: static Integer.parseInt(String text) | int | Throws if the text isn't a number.
@@ -769,9 +882,17 @@ ex: Leave two loops at once
       }
   }
 .
+ex: Do one thing to every element
+  for name in names:
+      lengths[name] = len(name)
+---
+  Map<String, Integer> lengths = new HashMap<>();
+  names.forEach(name -> lengths.put(name, name.length()));
+  lengths.forEach((name, n) -> System.out.println(name + " " + n));
+.
 ! Changing `x` in `for (int x : a)` doesn't change the list. Use `a.set(i, value)`.
 ! Adding to or removing from a collection while looping over it throws. See Iterator.
-see: Iterator, Arrays, Streams
+see: Iterator, Arrays, Streams, Creating objects
 
 # Methods
 py: def, return, default argument, overloading, *args, varargs, static, public, private, function, self
@@ -816,6 +937,25 @@ ex members: Return two things
   record Best(int price, int shares) {}
   static Best best() {
       return new Best(2500, 100);
+  }
+.
+ex members: Walk once, return both answers
+  def stats(ages):
+      return min(ages), sum(ages)
+  low, total = stats(ages)
+---
+  record Stats(int low, int total) {}
+  static Stats stats(List<Integer> ages) {
+      int low = Integer.MAX_VALUE, total = 0;
+      for (int age : ages) {
+          low = Math.min(low, age);
+          total += age;
+      }
+      return new Stats(low, total);
+  }
+  static void main() {
+      Stats s = stats(List.of(30, 25));  // call it once and keep the answer
+      System.out.println(s.low() + " " + s.total());
   }
 .
 ! Overloaded methods must differ in their parameters. A different return type isn't enough.
@@ -997,6 +1137,121 @@ ex members: Constants and shared values
       static final int MAX = 100;  // one for the whole class
   }
 .
+ex members: A small class inside another
+  class Kid:
+      def __init__(self, name): self.name = name; self.here = True
+  class School:
+      def __init__(self): self.kids = {}
+---
+  class School {
+      private final Map<String, Kid> kids = new HashMap<>();  // one map, not one per fact
+
+      private static class Kid {  // only School can use it
+          final String name;
+          boolean here = true;    // no final, so it can change
+          Kid(String name) { this.name = name; }
+      }
+      void add(String name) { kids.put(name, new Kid(name)); }
+      void left(String name) { kids.get(name).here = false; }
+      long here() { return kids.values().stream().filter(k -> k.here).count(); }
+  }
+.
+ex members: One list of objects instead of two lists
+  for i in range(len(names)):
+      points[i] += bonus(names[i])
+---
+  // With two lists, a number connects a name with its points.
+  // With one object for both, there's no number to get wrong.
+  static class Player {
+      final String name;
+      int points;
+      Player(String name) { this.name = name; }
+      boolean winning() { return points >= 10; }
+  }
+  static void main() {
+      List<Player> players = List.of(new Player("Mia"), new Player("Leo"));
+      for (Player p : players) p.points += p.name.length();
+      boolean over = players.stream().anyMatch(Player::winning);
+  }
+.
+ex members: Give what changes its own small class
+  class Longest:
+      def __init__(self): self.word = ""
+      def see(self, word):
+          if len(word) > len(self.word): self.word = word
+---
+  class Longest {
+      private String word = "";
+      void see(String next) {
+          if (next.length() > word.length()) word = next;
+      }
+      String word() { return word; }
+  }
+  class Names {
+      // Both fields are final. Only what's inside the two objects changes.
+      private final Longest first = new Longest();
+      private final Longest last = new Longest();
+      void add(String firstName, String lastName) {
+          first.see(firstName);
+          last.see(lastName);
+      }
+  }
+.
+ex members: Fields that never change
+  # Python can't enforce this
+---
+  class Ticket {
+      private final String owner;  // set once, in the constructor
+      private int uses = 0;        // can change at any time
+      Ticket(String owner) { this.owner = owner; }
+      void use() { uses++; }       // owner = "Leo" wouldn't compile here
+  }
+.
+ex members: Split a class that does two things
+  class Address: ...
+  class Person:
+      def __init__(self, name, address): ...
+---
+  // Street and city always go together, so they get a class of their own,
+  // and the method that needs only them moves there too.
+  static class Address {
+      private final String street, city;
+      Address(String street, String city) {
+          this.street = street;
+          this.city = city;
+      }
+      String label() { return street + ", " + city; }
+  }
+  static class Person {
+      private final String name;
+      private Address address;  // moving house replaces one field, not two
+      Person(String name, Address address) {
+          this.name = name;
+          this.address = address;
+      }
+      String label() { return name + ", " + address.label(); }
+  }
+.
+ex members: Change an object that a map holds
+  class Runner:
+      def __init__(self, name): self.name, self.laps = name, 0
+  by_name["Mia"].laps += 1
+---
+  static class Runner {
+      final String name;  // never changes
+      int laps;           // changes, so it isn't final
+      Runner(String name) { this.name = name; }
+  }
+  static void main() {
+      Runner mia = new Runner("Mia");
+      Map<String, Runner> byName = new HashMap<>();
+      List<Runner> inOrder = new ArrayList<>();
+      byName.put("Mia", mia);
+      inOrder.add(mia);
+      byName.get("Mia").laps++;  // no put needed: it's the same object
+      System.out.println(inOrder.get(0).laps);  // 1, seen through the list too
+  }
+.
 ! A field without `static` belongs to one object. With `static`, all objects share it, and that's rarely what you want for things that change.
 ! In a constructor, `owner = owner;` does nothing. Write `this.owner = owner;`.
 ! Once you write a constructor with parameters, `new Account()` stops working unless you write that one too.
@@ -1011,6 +1266,7 @@ setup: Point p = new Point(1, 2);
 > p | repr(p) | Prints itself. | O(1) | Point[x=1, y=2]
 > p.equals(new Point(1, 2)) | p == Point(1, 2) | Two records with equal values are equal, so they work as map keys. | O(1) | true
 > new Point(9, p.y()) | replace(p, x=9) | A record never changes. Make a new one with the difference. | O(1) | Point[x=9, y=2]
+> p.equals(null) | p == None | Comparing with `null` is safe on this side, and always false. | O(1) | false
 ex: With a check and a method
   @dataclass(frozen=True)
   class Range:
@@ -1025,7 +1281,80 @@ ex: With a check and a method
   }
   System.out.println(new Range(2, 5).size());  // 3
 .
+ex members: Add up records in a map
+  scores[name] = scores.get(name, Score(0, 0)) + new
+---
+  // A record can't change, so plus returns a new one.
+  // merge puts it in place of the old one.
+  record Score(int games, int points) {
+      Score plus(Score o) { return new Score(games + o.games, points + o.points); }
+  }
+  static void main() {
+      Map<String, Score> scores = new HashMap<>();
+      scores.merge("Mia", new Score(1, 10), Score::plus);
+      scores.merge("Mia", new Score(1, 5), Score::plus);
+      System.out.println(scores);  // {Mia=Score[games=2, points=15]}
+  }
+.
+ex members: Extra constructors, and a promise
+  @dataclass(frozen=True)
+  class Greeter(Speaker):
+      word: str = "Hi"
+      def greet(self, name): return self.word + " " + name
+---
+  interface Speaker { String greet(String name); }
+  record Greeter(String word) implements Speaker {
+      Greeter() { this("Hi"); }  // must call the main constructor
+      public String greet(String name) { return word + " " + name; }
+  }
+  static void main() {
+      System.out.println(new Greeter().greet("Mia"));       // Hi Mia
+      System.out.println(new Greeter("Bye").greet("Mia"));  // Bye Mia
+  }
+.
+ex members: Take a record apart
+  match shape:
+      case Circle(r): return 3 * r * r
+      case Box(w, h): return w * h
+---
+  sealed interface Shape {}
+  record Circle(int radius) implements Shape {}
+  record Box(int width, int height) implements Shape {}
+
+  // List the values in the record's order. The names are up to you.
+  static int area(Shape shape) {
+      return switch (shape) {
+          case Circle(int r) -> 3 * r * r;
+          case Box(int w, int h) -> w * h;
+      };
+  }
+  static int width(Object o) {
+      return o instanceof Box(int w, int h) ? w : 0;
+  }
+.
+! A record can't have other fields that belong to one object. All of its values go in the parentheses. `static` fields are fine.
+ex members: A method that gives the next one
+  @dataclass(frozen=True)
+  class Player:
+      name: str
+      points: int
+      def scored(self, n): return replace(self, points=self.points + n)
+  players["Mia"] = players["Mia"].scored(3)
+---
+  record Player(String name, int points) {
+      Player scored(int n) { return new Player(name, points + n); }
+  }
+  static void main() {
+      Map<String, Player> players = new LinkedHashMap<>();
+      players.put("Mia", new Player("Mia", 0));
+      players.put("Mia", players.get("Mia").scored(3));  // replaces the old one
+      // The same in one step. It does nothing if the key isn't there.
+      players.computeIfPresent("Mia", (name, p) -> p.scored(3));
+  }
+.
 ! There are no tuples in Java. A record is the usual way to return two values or to use a pair as a key.
+! `count = count + 1` on a part of a record doesn't compile. Make a new record, and store it where the old one was.
+! A record's fields are always `final`. If one holds a list, the list itself can still change.
 see: Classes, equals and hashCode, HashMap
 
 # Enums
@@ -1048,6 +1377,33 @@ ex: Choose by value
       case RED -> "stop";
       case GREEN, BLUE -> "go";
   };
+.
+ex members: Write a name as text, and read it back
+  line = Pet.CAT.name + " Tom"
+  kind, name = line.split(" ")
+  match Pet[kind]: ...
+---
+  enum Pet { CAT, DOG }
+  static String write(Pet pet, String name) {
+      return pet.name() + " " + name;  // "CAT Tom"
+  }
+  static String sound(String line) {
+      String[] parts = line.split(" ");
+      return switch (Pet.valueOf(parts[0])) {  // throws if there's no such pet
+          case CAT -> "meow";
+          case DOG -> "woof";
+      };
+  }
+.
+ex: A map with an enum as the key
+  words = {Color.RED: [], Color.GREEN: []}
+  words[c].append("grass")
+---
+  // Looking the list up replaces an if for each color.
+  Map<Color, List<String>> words = new EnumMap<>(Color.class);
+  words.put(Color.RED, new ArrayList<>());
+  words.put(Color.GREEN, new ArrayList<>());
+  words.get(c).add("grass");
 .
 ! In a `switch` with `->` that gives a value, Java checks that you handled every one. Leave out `default` to keep that check.
 ret: Enum.name() | String |
@@ -1100,6 +1456,26 @@ ex members: A closed family
       };
   }
 .
+ex members: One value for each kind, with conditions
+  match event:
+      case _ if closed: mood = "asleep"
+      case Rain(mm) if mm > 20: mood = "worried"
+      case Rain(): mood = "calm"
+      case Sun(): mood = "happy"
+---
+  sealed interface Weather {}
+  record Rain(int mm) implements Weather {}
+  record Sun() implements Weather {}
+
+  static String mood(Weather w, boolean closed) {
+      return switch (w) {  // the first case that fits gives the value
+          case Weather any when closed -> "asleep";
+          case Rain r when r.mm() > 20 -> "worried";
+          case Rain r -> "calm";  // still needed, for the rest
+          case Sun s -> "happy";
+      };
+  }
+.
 ex members: Extend a class
   class Child(Parent):
       def __init__(self): super().__init__(5)
@@ -1112,8 +1488,34 @@ ex members: Extend a class
       Child() { super(5); }
   }
 .
+ex members: Do something for each kind
+  match message:
+      case Joined(name): guests.add(name)
+      case Left(name): guests.discard(name)
+      case Waved(): pass
+---
+  sealed interface Message {}
+  record Joined(String name) implements Message {}
+  record Left(String name) implements Message {}
+  record Waved(String name) implements Message {}
+
+  static final Set<String> GUESTS = new HashSet<>();
+
+  static void on(Message message) {
+      switch (message) {
+          case Joined j -> GUESTS.add(j.name());
+          case Left l -> {
+              GUESTS.remove(l.name());
+              System.out.println(l.name() + " left");
+          }
+          case Waved w -> { }  // nothing to do, and we say so
+      }
+  }
+.
 ! Methods that keep an interface's promise must be `public`.
+! A `switch` that gives a value must cover every case, or it doesn't compile. A case with `when` doesn't count as covering its type.
 ! A class can implement many interfaces and extend only one class. Prefer interfaces.
+! A `switch` over a sealed interface must have a `case` for every kind, or it doesn't compile. With a `default`, Java stops checking. An `if` with `instanceof` is never checked.
 see: Classes, Lambdas, Comparable
 
 # Generics
@@ -1165,16 +1567,36 @@ ex: With several lines
       return "long";
   };
 .
+ex members: Keep a function in a field
+  class Greeter:
+      def __init__(self, say=lambda text: None):
+          self.say = say
+---
+  class Greeter {
+      private final Consumer<String> say;
+
+      Greeter(Consumer<String> say) { this.say = say; }
+      Greeter() { this(text -> {}); }  // does nothing, so no null checks
+
+      void greet(String name) { say.accept("Hello " + name); }
+  }
+  static void main() {
+      new Greeter(text -> System.out.println(text)).greet("Mia");
+      new Greeter().greet("Leo");  // silent
+  }
+.
 ! A lambda can only use local variables that never change after they're set. Copy a changing one first, or use a field.
 see: Comparator, Streams, Interfaces
 
 # Streams
-py: list comprehension, map, filter, sum, any, all, generator, reduce, groupby, max, dict comprehension, itertools, sorted, collect
-say: A chain of steps over a collection, for what you'd write as a comprehension. A plain loop is just as good, and often easier to debug.
-how: Nothing happens until the last step asks for a result. Then each element goes through the whole chain, one at a time.
+py: list comprehension, map, filter, sum, any, all, generator, reduce, groupby, max, dict comprehension, itertools, sorted, collect, min by key, max by key, key=, best, find, first, without a loop, no loops
+say: A chain of steps over a collection, for what you'd write as a comprehension. A stream says what you want, and Java does the looping. A plain loop is just as good, and often easier to debug.
+how: Every chain has three parts. `a.stream()` starts it. Steps in the middle, such as `filter` and `map`, give another stream, so you can add more. The last step, such as `toList`, `min`, or `count`, gives the result. Nothing happens until the last step asks for a result. Then each element goes through the whole chain, one at a time.
 import: java.util.stream.*
 setup: List<Integer> a = List.of(3, 1, 2);
 setup: List<String> words = List.of("fig", "apple", "pear");
+setup: record Person(String name, int age) {}
+setup: List<Person> people = List.of(new Person("Mia", 30), new Person("Leo", 25), new Person("Ada", 25));
 > a.stream().map(x -> x * 2).toList() | [x * 2 for x in a] | Changes every element. | O(n) | [6, 2, 4]
 > a.stream().filter(x -> x > 1).toList() | [x for x in a if x > 1] | Keeps those the test is true for. | O(n) | [3, 2]
 > a.stream().mapToInt(x -> x).sum() | sum(a) | Sums need `mapToInt`, `mapToLong`, or `mapToDouble` first. | O(n) | 6
@@ -1184,19 +1606,78 @@ setup: List<String> words = List.of("fig", "apple", "pear");
 > a.stream().filter(x -> x > 1).count() | sum(1 for x in a if x > 1) | How many. | O(n) | 2
 > a.stream().sorted(Comparator.reverseOrder()).toList() | sorted(a, reverse=True) | A sorted copy. | O(n log n) | [3, 2, 1]
 > a.stream().max(Comparator.naturalOrder()).get() | max(a) | The largest. It comes as an `Optional`, in case there's nothing. | O(n) | 3
+> people.stream().min(Comparator.comparingInt(Person::age)).get().name() | min(people, key=lambda p: p.age).name | The one with the smallest age. Leo and Ada tie, and `min` keeps the first. | O(n) | Leo
+> people.stream().max(Comparator.comparingInt(Person::age)).get().name() | max(people, key=lambda p: p.age).name | The one with the largest age. | O(n) | Mia
+> people.stream().filter(p -> p.age() < 30).max(Comparator.comparingInt(Person::age)).get().name() | max((p for p in people if p.age < 30), key=lambda p: p.age).name | Filter first, then choose. On a tie, `max` keeps the first one too, like Python. | O(n) | Leo
+> people.stream().min(Comparator.comparingInt(Person::age).reversed()).get().name() | max(people, key=lambda p: p.age).name | The largest again: the smallest in the opposite order. | O(n) | Mia
+> people.stream().map(Person::name).toList() | [p.name for p in people] | One field of each. | O(n) | [Mia, Leo, Ada]
+> words.stream().limit(2).toList() | words[:2] | Keeps the first two and then stops. The rest are never looked at. | O(k) | [fig, apple]
+> Stream.of("b", "a", "b").distinct().toList() | list(dict.fromkeys(["b", "a", "b"])) | Drops repeats and keeps the first of each. It compares with `equals`. | O(n) | [b, a]
+> people.stream().mapToInt(p -> p.name().equals("Leo") ? -p.age() : p.age()).sum() | sum(-p.age if p.name == "Leo" else p.age for p in people) | Adds some and subtracts others. | O(n) | 30
+> people.stream().mapToInt(Person::age).max().orElse(0) | max((p.age for p in people), default=0) | The largest number itself, or 0 if there's nothing. | O(n) | 30
 > words.stream().filter(w -> w.length() > 3).findFirst().orElse(null) | next((w for w in words if len(w) > 3), None) | The first match, or `null`. | O(n) | apple
 > words.stream().collect(Collectors.joining(", ")) | ", ".join(words) | Joins text. | O(n) | fig, apple, pear
 > words.stream().collect(Collectors.toMap(w -> w, String::length, (x, y) -> x, TreeMap::new)) | {w: len(w) for w in words} | Makes a map. The third part decides what happens when a key comes twice. | O(n log n) | {apple=5, fig=3, pear=4}
 > words.stream().collect(Collectors.groupingBy(String::length)) | {n: list(g) for n, g in groupby(sorted(words, key=len), len)} | A map from each key to a list. | O(n) | {3=[fig], 4=[pear], 5=[apple]}
 > IntStream.range(0, 4).boxed().toList() | list(range(4)) | Numbers from 0 up to 4, without 4. | O(n) | [0, 1, 2, 3]
+> Stream.of(5, 9, 9).max(Comparator.naturalOrder()).get() | max(5, 9, 9) | A stream of a few values, without a list. | O(n) | 9
 > a.stream().reduce(1, (x, y) -> x * y) | reduce(lambda x, y: x * y, a, 1) | Combines everything into one value. | O(n) | 6
+> List.of(List.of(1, 2), List.of(3)).stream().flatMap(l -> l.stream()).toList() | [x for l in [[1, 2], [3]] for x in l] | Each element becomes a stream of its own, and all of them are joined into one. | O(n) | [1, 2, 3]
+> people.stream().collect(Collectors.groupingBy(Person::age, TreeMap::new, Collectors.summingInt(p -> p.name().length()))) | for p in people: d[p.age] = d.get(p.age, 0) + len(p.name) | Adds up a number for each key. `TreeMap::new` makes the map a sorted one. | O(n log n) | {25=6, 30=3}
+> words.stream().collect(Collectors.groupingBy(w -> w.length() > 3, Collectors.summingInt(String::length))) | sums = defaultdict(int); for w in words: sums[len(w) > 3] += len(w) | One sum for each key. There's `summingDouble` too, and `counting()` for how many. | O(n) | {false=3, true=9}
+> words.stream().collect(Collectors.groupingBy(String::length, HashMap::new, Collectors.counting())) | Counter(len(w) for w in words) | The part in the middle chooses the kind of map. Write `HashMap::new` if you want to change the map afterwards. | O(n) | {3=1, 4=1, 5=1}
+> people.stream().collect(Collectors.toMap(Person::age, p -> 1, Integer::sum, TreeMap::new)) | dict(sorted(Counter(p.age for p in people).items())) | When a key comes twice, the third part joins the two values. Any method that takes two and gives one works, such as a `plus` of your own. | O(n log n) | {25=2, 30=1}
+> Stream.concat(a.stream(), Stream.of(2, 9)).distinct().toList() | list(dict.fromkeys(a + [2, 9])) | Two streams, one after the other. `distinct` drops repeats. | O(n) | [3, 1, 2, 9]
+> new TreeMap<>(Map.of("Mia", 30, "Leo", 25)).entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).toList() | [f"{k} {v}" for k, v in sorted(d.items())] | A map has no `stream()`, but its `entrySet()` does. A `TreeMap` gives its entries in order. | O(n) | [Leo 25, Mia 30]
+ex: Turn a loop into a stream
+  oldest = None
+  for p in people:
+      if p.name != "Mia" and (oldest is None or p.age > oldest.age):
+          oldest = p
+---
+  // What the loop skips becomes filter. What it keeps becomes min or max.
+  // The None at the start becomes an empty Optional.
+  Optional<Person> oldest = people.stream()
+      .filter(p -> !p.name().equals("Mia"))
+      .max(Comparator.comparingInt(Person::age));
+.
+ex: Do something with the result
+  if oldest is not None:
+      print(oldest.name)
+---
+  Optional<Person> oldest = people.stream()
+      .max(Comparator.comparingInt(Person::age));
+  if (oldest.isPresent()) {
+      Person p = oldest.get();
+      System.out.println(p.name());
+  }
+.
+ex: Stream over a map
+  long_ones = [k for k, v in ages.items() if v > 26]
+  total = sum(ages.values())
+---
+  // A map has no stream() of its own. Its keys, values, and pairs do.
+  Map<String, Integer> ages = new TreeMap<>(Map.of("Mia", 30, "Leo", 25));
+  List<String> older = ages.entrySet().stream()
+      .filter(e -> e.getValue() > 26)
+      .map(e -> e.getKey())
+      .toList();
+  int total = ages.values().stream().mapToInt(x -> x).sum();
+.
+! On a tie, both `min` and `max` keep the one that came first.
+! `min` and `max` give an `Optional`, not the thing itself, because the list may be empty. See Optional.
+! A stream never changes the list it came from. To take something out of the list, call `remove` on the list afterwards.
+! A stream creates several objects each time. That rarely matters, except in code that runs millions of times. See Creating objects.
 ! `toList()` gives a list that can't be changed. For one that can, wrap it: `new ArrayList<>(...)`.
 ! A stream works once. Call `a.stream()` again for the next chain.
 ret: Stream.filter(Predicate test) | Stream<T> |
 ret: Stream.map(Function change) | Stream<R> |
+ret: Stream.limit(long count) | Stream<T> | Shorter if there are fewer.
 ret: Stream.mapToInt(ToIntFunction change) | IntStream |
+ret: Stream.flatMap(Function change) | Stream<R> | The function returns a stream, not a list.
 ret: Stream.sorted(Comparator order) | Stream<T> |
 ret: Stream.toList() | List<T> | It can never change.
+ret: Stream.distinct() | Stream<T> |
 ret: Stream.count() | long | Not an `int`.
 ret: Stream.anyMatch(Predicate test) | boolean | `allMatch` and `noneMatch` too.
 ret: Stream.findFirst() | Optional<T> |
@@ -1205,11 +1686,13 @@ ret: Stream.forEach(Consumer action) | void |
 ret: IntStream.sum() | int |
 ret: IntStream.max() | OptionalInt | `min()` too.
 ret: IntStream.average() | OptionalDouble |
-see: Lambdas, Loops, Optional
+see: Comparator, Optional, Lambdas, Loops, Creating objects
 
 # Optional
-py: None, Optional, next(..., None), default, is None
+py: None, Optional, next(..., None), default, is None, no null, avoid null, NullPointerException, may be missing, return None
 say: A value that may be missing. Methods return it so you can't forget to check.
+how: Think of a box that holds one thing or nothing. A method that finds nothing returns the empty box instead of `null`. Calling a method on `null` crashes, but calling one on an empty box is fine.
+import: java.util.stream.*
 setup: Optional<String> o = Optional.of("hi");
 setup: Optional<String> none = Optional.empty();
 > o.isPresent() | o is not None | Whether there's a value. | O(1) | true
@@ -1217,12 +1700,257 @@ setup: Optional<String> none = Optional.empty();
 > o.get() | o | The value. Throws if there is none. | O(1) | hi
 > none.orElse("nobody") | none if none is not None else "nobody" | The value, or this. | O(1) | nobody
 > o.map(String::length).orElse(0) | len(o) if o is not None else 0 | Changes the value if there is one. | O(1) | 2
+> o.filter(t -> t.length() > 5).isPresent() | o is not None and len(o) > 5 | Empties it if the test is false. Good for "the best one, but only if it's good enough". | O(1) | false
+> none.map(String::length).orElse(0) | len(none) if none is not None else 0 | On an empty one, `map` does nothing, so you get the default. | O(1) | 0
+> o.or(() -> Optional.of("bye")).get() | o if o is not None else "bye" | This one, or another `Optional` if it's empty. | O(1) | hi
 > Optional.ofNullable(null).isPresent() | None is not None | Makes one from something that may be `null`. | O(1) | false
+> Stream.of(none, o).flatMap(Optional::stream).toList() | [x for x in (none, o) if x is not None] | Leaves out the empty ones and opens the others. | O(n) | [hi]
+> Stream.of(Optional.of(3), Optional.of(7)).flatMap(Optional::stream).max(Comparator.naturalOrder()) | max((x for x in (3, 7) if x is not None), default=None) | The best of those that exist. Empty if they're all empty. | O(n) | Optional[7]
+> Optional.ofNullable(Map.of("Mia", 30).get("Leo")).map(age -> age + 1).orElse(0) | ages["Leo"] + 1 if "Leo" in ages else 0 | `map.get` gives `null` for a missing key, and `ofNullable` turns that into an empty one. | O(1) | 0
+> none.map(t -> t.length() / 2.0).orElse(0.0) | len(none) / 2 if none is not None else 0.0 | The default needs the same type. For a `double`, write `0.0`, because `orElse(0)` doesn't compile. | O(1) | 0.0
+ex members: Return one from your own method
+  def longest(words):
+      return max(words, key=len, default=None)
+---
+  static Optional<String> longest(List<String> words) {
+      if (words.isEmpty()) return Optional.empty();
+      return Optional.of(Collections.max(words, Comparator.comparingInt(String::length)));
+  }
+.
+ex: Check it, then use it
+  if o is not None:
+      print(o)
+  length = len(o) if o is not None else 0
+---
+  if (o.isPresent()) {
+      System.out.println(o.get());
+  }
+  int length = o.map(String::length).orElse(0);
+.
+ex: Loop while there is one
+  while (word := next_word()) is not None:
+      print(word)
+---
+  Deque<String> line = new ArrayDeque<>(List.of("a", "b"));
+  Optional<String> word = Optional.of(line.removeFirst());
+  while (word.isPresent()) {
+      System.out.println(word.get());
+      word = line.isEmpty() ? Optional.empty() : Optional.of(line.removeFirst());
+  }
+.
+ex: Use a method that may give null
+  age = ages.get("Zoe")
+  if age is not None and age > 0:
+      label = str(age)
+  else:
+      label = "unknown"
+---
+  Map<String, Integer> ages = Map.of("Mia", 30, "Leo", 0);
+  // Wrap it right away. Missing and 0 both become an empty Optional.
+  Optional<Integer> age = Optional.ofNullable(ages.get("Zoe")).filter(n -> n > 0);
+  String label = age.map(n -> "" + n).orElse("unknown");
+  int next = age.map(n -> n + 1).orElse(0);
+.
+! `get()` on an empty one throws a `NoSuchElementException`. Check `isPresent()` first, or use `orElse`.
+! `Optional.of(null)` throws. Use `Optional.ofNullable` if the value may be `null`.
+! Use it for what a method returns. For fields and lists, an empty list or a plain check is simpler.
+ret: static Optional.of(T value) | Optional<T> |
+ret: static Optional.empty() | Optional<T> |
+ret: Optional.isEmpty() | boolean |
+ret: Optional.map(Function change) | Optional<U> | Still empty if it was empty.
+ret: Optional.filter(Predicate test) | Optional<T> |
 ret: Optional.isPresent() | boolean |
 ret: Optional.get() | T | Throws if it's empty.
 ret: Optional.orElse(T other) | T | `other` if it's empty.
 ret: Optional.ifPresent(Consumer action) | void |
-see: Streams, Exceptions
+see: Streams, Comparator, Exceptions
+
+= Better code
+
+# Removing repetition
+py: refactor, refactoring, duplicate, duplication, repeat, repetition, dry, shorter, simplify, clean code, helper, helper method, copy paste, statements
+say: When two pieces of code do nearly the same thing, find the one part that differs. Turn that part into a value or a parameter, and keep a single copy of the rest.
+setup: record Person(String name, int age) {}
+setup: List<Person> kids = new ArrayList<>(List.of(new Person("Ada", 9)));
+setup: List<Person> adults = new ArrayList<>(List.of(new Person("Mia", 30), new Person("Leo", 45)));
+setup: boolean young = false;
+> (young ? kids : adults).size() | len(kids if young else adults) | Picks one of two lists, then uses it. The rest of the code is written once. | O(1) | 2
+> (young ? kids : adults).add(new Person("Kim", 20)); | (kids if young else adults).append(kim) | You can also change the list you picked. | O(1) | adults.size(): 3
+> List<Person> group = young ? kids : adults; | group = kids if young else adults | Give it a name if you need it more than once. It's the same list, not a copy. | O(1) | group.size(): 2
+> kids.removeIf(p -> p.name().equals("Leo")) \|\| adults.removeIf(p -> p.name().equals("Leo")) | remove(kids, "Leo") or remove(adults, "Leo") | The second runs only if the first was false. | O(n) | true
+ex members: Two methods that differ in one place
+  def youngest(people):
+      return min(people, key=lambda p: p.age)
+  def oldest(people):
+      return max(people, key=lambda p: p.age)
+---
+  // The only difference is which way ages are compared, so that's the parameter.
+  record Person(String name, int age) {}
+  static Person first(List<Person> people, Comparator<Person> order) {
+      return Collections.min(people, order);
+  }
+  static final Comparator<Person> YOUNGEST = Comparator.comparingInt(Person::age);
+  static final Comparator<Person> OLDEST = YOUNGEST.reversed();
+.
+ex: Turn a comparison around with a sign
+  # -3 < -2 because 3 > 2
+  sign = 1 if smallest else -1
+  better = sign * a < sign * b
+---
+  boolean smallest = false;
+  int a = 7, b = 4;
+  int sign = smallest ? 1 : -1;
+  boolean better = sign * a < sign * b;  // true, because 7 is larger
+.
+ex members: Move what repeats into a method
+  def show(p):
+      return f"{p.name} is {p.age}"
+---
+  // Three lines that always come together deserve a name.
+  record Person(String name, int age) {}
+  static String show(Person p) {
+      return p.name() + " is " + p.age();
+  }
+.
+ex: Return the condition itself
+  return age >= 18
+---
+  int age = 20;
+  // Instead of: if (age >= 18) { return true; } else { return false; }
+  boolean adult = age >= 18;
+.
+ex members: Two steps that always go together
+  def change(self, name):
+      self.diary.append(name)
+      self.apply(name)
+---
+  // Every new guest is written down and then let in.
+  // With one method for both, nobody can forget a step.
+  static class Party {
+      private final List<String> diary;
+      private final Set<String> guests = new TreeSet<>();
+
+      Party(List<String> diary) {
+          this.diary = diary;
+          for (String name : diary) letIn(name);  // after a restart: only the second step
+      }
+      void arrive(String name) {
+          diary.add(name);
+          letIn(name);
+      }
+      private void letIn(String name) { guests.add(name); }
+  }
+.
+! Short isn't the goal by itself. If a line needs to be read three times, two lines are better.
+! Make one change at a time and compile after each. If something breaks, you know which change did it.
+see: Methods, Conditions, Comparator, Lambdas
+
+# Creating objects
+py: garbage, garbage collection, gc, memory, allocation, allocate, bytes, new, object, heap, sys.getsizeof, zero allocation, no garbage, performance
+say: Most uses of `new` put an object in memory, and some code does it without showing `new`. Java later pauses to clean up the ones nobody uses, which is called garbage collection.
+how: One object is cheap. A method that runs millions of times and creates a few each time keeps the cleaner busy, and a pause can come at a bad moment. So code that has to answer fast reuses what it has. The sizes below were measured on Java 21.
+cost: `new ArrayList<>()` | 24 bytes
+cost: `for (Person p : people)` over a list | 32 bytes
+cost: `for (int i = 0; ...)` with `get(i)` | 0 bytes
+cost: A record with a name and a number | 24 bytes
+cost: `List.of(x)` | 24 bytes
+cost: `List.of()` with nothing in it | 0 bytes
+cost: `Optional.of(x)` | 16 bytes
+cost: `Optional.empty()` | 0 bytes
+cost: `Comparator.comparingInt(...)` | 16 bytes
+cost: A stream with `min` | 168 bytes
+cost: An `Integer` above 127 made from an `int` | 16 bytes
+cost: `add` on a `LinkedBlockingQueue` | 24 bytes
+cost: `add` on an `ArrayBlockingQueue` | 0 bytes
+cost: `map.get(5000)` or `map.put(5000, x)` when the key is an `Integer` | 16 bytes for the key
+cost: `map.put(key, x)` when the key is an object you have and it's already in the map | 0 bytes
+cost: A `Long` above 127 made from a `long` | 24 bytes
+cost: A record without any values | 16 bytes
+cost: Writing a number into an `int[]` or `long[]` you already have | 0 bytes
+cost: `a = b`, or adding an existing object to a list | 0 bytes
+setup: List<String> names = new ArrayList<>(List.of("Mia", "Leo"));
+> List.of() == List.of() | () is () | An empty `List.of()` is always the same shared object. | O(1) | true
+> List<String> same = names; same.add("Ada"); | same = names | A second name for the same list. Nothing is copied. | O(1) | names: [Mia, Leo, Ada]
+> new ArrayList<>(names) == names | names[:] is names | This does make a copy. | O(n) | false
+ex: Loop without an iterator
+  for i in range(len(names)):
+      print(names[i])
+---
+  // for (String n : names) creates an Iterator behind the scenes.
+  for (int i = 0; i < names.size(); i++) {
+      System.out.println(names.get(i));
+  }
+.
+ex members: Create a list only when there's something to put in it
+  def long_words(words):
+      return [w for w in words if len(w) > 5]
+---
+  static List<String> longWords(List<String> words) {
+      List<String> found = List.of();  // shared, so it costs nothing
+      for (int i = 0; i < words.size(); i++) {
+          if (words.get(i).length() <= 5) continue;
+          if (found.isEmpty()) found = new ArrayList<>();
+          found.add(words.get(i));
+      }
+      return found;
+  }
+.
+ex members: Make a comparator once
+  by_age = lambda p: p.age   # made once, at the top
+---
+  record Person(String name, int age) {}
+  // A static final field is created once, however often a method uses it.
+  static final Comparator<Person> BY_AGE = Comparator.comparingInt(Person::age);
+.
+ex members: Add up plain numbers, then make one result
+  # a new Size for every box
+  total = sum(boxes, Size(0, 0))
+---
+  record Size(double width, double height) {
+      Size plus(Size o) { return new Size(width + o.width, height + o.height); }
+  }
+  static Size total(List<Size> boxes) {
+      double width = 0, height = 0;  // not objects, so changing them creates nothing
+      for (Size box : boxes) {
+          width += box.width();
+          height += box.height();
+      }
+      // total = total.plus(box) would make one for every box.
+      return new Size(width, height);
+  }
+.
+ex members: Share one object that never changes
+  SILENCE = Silence()   # made once, at the top
+---
+  sealed interface Answer {}
+  record Silence() implements Answer {}
+  record Reply(String text) implements Answer {}
+
+  // Nobody can change it, so everyone can have the same one.
+  static final Answer SILENCE = new Silence();
+
+  static Answer answer(String question) {
+      return question.isEmpty() ? SILENCE : new Reply("yes");
+  }
+.
+ex members: Change a number in place
+  laps["Mia"] += 1       # a new int each time
+  runners["Mia"].laps += 1
+---
+  static class Runner { int laps = 1000; }
+  static void main() {
+      Map<String, Integer> laps = new HashMap<>(Map.of("Mia", 1000));
+      laps.merge("Mia", 1, Integer::sum);  // creates an Integer, 16 bytes
+      Map<String, Runner> runners = new HashMap<>(Map.of("Mia", new Runner()));
+      runners.get("Mia").laps++;           // creates nothing
+  }
+.
+! A method that returns a changed copy of a record creates a new one every time, even if nothing is different. Check first whether you need the copy.
+! `List.of()` can't be changed. Calling `add` on it throws an `UnsupportedOperationException`.
+! `names.get(i)` is slow on a `LinkedList`, because it walks there from the start. On an `ArrayList` it's O(1).
+! In most code, none of this matters, and the clearest version is best. It matters where the same few lines run all day.
+! Java only cleans up what nothing refers to any more. Whatever is still in a map, a set, or a list stays in memory, even if you never look at it again.
+see: Loops, Iterator, ArrayList, Records, Streams
 
 = Threads
 
@@ -1255,11 +1983,44 @@ ex: A pool of workers
       throw new RuntimeException(e);
   }
 .
+ex members: One worker with its own queue
+  class Greet:
+      def __init__(self, name): self.name = name
+      def run(self): print("Hello", self.name)
+---
+  // Anything with a run method can be a task. A class can remember what it's for.
+  static class Greet implements Runnable {
+      final String name;
+      Greet(String name) { this.name = name; }
+      @Override public void run() { System.out.println("Hello " + name); }
+  }
+  static void main() {
+      ExecutorService worker = Executors.newSingleThreadExecutor();
+      worker.execute(new Greet("Mia"));  // returns at once
+      worker.execute(new Greet("Leo"));  // waits in line behind Mia
+      worker.close();                    // returns when both are done
+  }
+.
+ex members: Stop early
+  pool.shutdown(cancel_futures=True)
+---
+  static List<Runnable> stop(ExecutorService worker) {
+      List<Runnable> left = worker.shutdownNow();  // interrupts it, returns the rest
+      worker.close();                              // waits for the task that was running
+      return left;
+  }
+.
 ! `t.run()` doesn't start a thread. It runs the code right here. Call `t.start()`.
 ! When a task in a pool throws, you don't hear about it until you call `get()` on its `Future`.
+! `execute(task)` hands over your object as it is. `submit(task)` wraps it in a `Future`, so `shutdownNow` gives back the wrappers and not your tasks.
+! When a task given to `execute` throws, its thread ends, and the pool starts a new one for the next task.
 ! Any data that two threads touch, and at least one changes, needs protection. See Locks.
 ret: Thread.start() | void | It returns right away, while the thread runs.
 ret: Thread.join() | void | It returns when the thread has finished.
+ret: ExecutorService.execute(Runnable task) | void | It returns right away.
+ret: ExecutorService.submit(Runnable task) | Future<?> |
+ret: ExecutorService.shutdownNow() | List<Runnable> | The tasks that never started, oldest first.
+ret: ExecutorService.close() | void | It returns when every task is done and the threads have ended.
 ret: static Thread.sleep(long ms) | void |
 see: Locks, BlockingQueue, ConcurrentHashMap, Atomics
 
@@ -1365,6 +2126,7 @@ setup: Map<String, Integer> d = new ConcurrentHashMap<>(Map.of("a", 1));
 > d.putIfAbsent("a", 9) | d.setdefault("a", 9) | Stores it only if the key is new. Returns the old value, or `null`. | O(1) | 1
 > ConcurrentHashMap.newKeySet().add("x") | set() | A set that several threads can use. | O(1) | true
 ! `d.put(k, d.get(k) + 1)` is two steps, and another thread can come in between. Use `merge` or `compute`.
+! `put`, `merge`, `compute`, `replace`, and `remove` lock a small part of the map while they change it. `get` never does.
 ! It doesn't allow `null` as a key or a value.
 see: HashMap, Atomics, Locks
 
@@ -1382,6 +2144,34 @@ setup: AtomicLong n = new AtomicLong(5);
 > n.set(0); | n = 0 | Replaces it. | O(1) | n: 0
 > n.compareAndSet(5, 9) | n == 5 | Sets it to 9 only if it's 5 now. Returns whether it did. | O(1) | true
 > n.updateAndGet(x -> Math.max(x, 8)) | max(n, 8) | Any change as one step. | O(1) | 8
+ex members: Change it only if a check allows it
+  with lock:
+      if score <= self.best: return False
+      self.best = score
+      return True
+---
+  static final AtomicInteger best = new AtomicInteger();
+
+  static boolean newRecord(int score) {
+      while (true) {
+          int old = best.get();
+          if (score <= old) return false;
+          // false means another thread changed it after we looked. Then look again.
+          if (best.compareAndSet(old, score)) return true;
+      }
+  }
+.
+ex members: One counter for each name
+  visits[name] = visits.get(name, 0) + 1
+---
+  static final Map<String, AtomicInteger> visits =
+          new java.util.concurrent.ConcurrentHashMap<>();
+
+  static void visit(String name) {
+      // Makes the counter the first time. Later, every thread gets the same one.
+      visits.computeIfAbsent(name, n -> new AtomicInteger()).incrementAndGet();
+  }
+.
 ! Two atomics that have to agree with each other still need a lock. Each is safe alone, but not the pair.
 ret: AtomicInteger.get() | int |
 ret: AtomicInteger.set(int value) | void |
@@ -1390,6 +2180,49 @@ ret: AtomicInteger.getAndIncrement() | int | The old value.
 ret: AtomicInteger.addAndGet(int amount) | int | The new value.
 ret: AtomicInteger.compareAndSet(int expected, int next) | boolean | `true` if it changed.
 see: Locks, ConcurrentHashMap
+
+# CompletableFuture
+py: asyncio, Future, Task, await, add_done_callback, then, chain, promise, gather, concurrent.futures, after, callback
+say: A result that will be there later, and what to do when it is. You can chain steps without a thread that sits and waits.
+how: Each step gives a new future. A step marked `Async` runs on the pool you name, but only joins that pool's queue when the step before it is done.
+import: java.util.concurrent.*
+setup: CompletableFuture<String> f = CompletableFuture.completedFuture("hi");
+> f.join() | f.result() | Waits until it's done, and gives the result. | | hi
+> f.isDone() | f.done() | Whether it's done, without waiting. | O(1) | true
+> f.thenApply(String::length).join() | len(f.result()) | A new future, with the result changed by a function. | | 2
+> CompletableFuture.supplyAsync(() -> 6 * 7).join() | pool.submit(lambda: 6 * 7).result() | Works it out on another thread. | | 42
+> new CompletableFuture<String>().isDone() | Future().done() | A new one isn't done until someone calls `complete` on it. | O(1) | false
+ex: One after the other, on a pool
+  await wash()
+  await dry()
+---
+  ExecutorService pool = Executors.newFixedThreadPool(2);
+  CompletableFuture<Void> washed = CompletableFuture.runAsync(
+          () -> System.out.println("wash"), pool);
+  CompletableFuture<Void> dried = washed.thenRunAsync(
+          () -> System.out.println("dry"), pool);
+  dried.join();  // both are done now
+  pool.close();
+.
+ex: Start with nothing to wait for
+  last = None
+  for step in ["mix", "bake", "eat"]:
+      last = after(last, step)
+---
+  CompletableFuture<Void> last = CompletableFuture.completedFuture(null);  // done already
+  for (String step : List.of("mix", "bake", "eat")) {
+      last = last.thenRunAsync(() -> System.out.println(step));
+  }
+  last.join();  // the steps ran in this order
+.
+! If a step throws, the steps after it don't run, and `join()` throws a `CompletionException`.
+! Wait with `join()` before you close the pool. A closed pool refuses the steps that hadn't joined its queue yet.
+ret: static CompletableFuture.completedFuture(U value) | CompletableFuture<U> | Done from the start.
+ret: static CompletableFuture.runAsync(Runnable task, Executor pool) | CompletableFuture<Void> |
+ret: CompletableFuture.thenRunAsync(Runnable task, Executor pool) | CompletableFuture<Void> |
+ret: CompletableFuture.thenApply(Function change) | CompletableFuture<U> |
+ret: CompletableFuture.join() | T | Waits if it has to.
+see: Threads, BlockingQueue, Lambdas
 
 = Files, time, and chance
 

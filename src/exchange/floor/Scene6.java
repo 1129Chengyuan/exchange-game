@@ -46,7 +46,7 @@ public final class Scene6 extends Scene {
     @Override public String set() { return "6"; }
     @Override public String station() { return "Risk check"; }
     @Override public String title() { return "The runaway"; }
-    @Override public String about() { return "One of your trading programs goes wrong and starts firing orders. Every order goes through your gate, good and bad. Good ones earn a fee. A bad one that gets out costs real money, and good ones that wait too long do too."; }
+    @Override public String about() { return "One of your trading programs goes wrong and starts firing orders. Every order goes through your gate, good and bad. The bad ones have to be stopped, and the good ones can't be kept waiting."; }
     @Override public String file() { return "RiskGate"; }
     @Override public List<String> levels() { return List.of("6-1", "6-2"); }
     @Override public String struggle() { return "never-forgets-2"; }
@@ -119,11 +119,11 @@ public final class Scene6 extends Scene {
 
         s.end = END;
         s.clock = "One second here is 500 millionths of a second.";
-        s.client(String.format("Clients send you %,d shares at a time", 200 * s.day), "You earn half a cent a share, or $" + s.day + " an order. If a good order waits too long in front of your gate, the price moves and you pay for it.");
+        s.client(String.format("Clients send you %,d shares at a time", 200 * s.day), "If a good order waits too long in front of your gate, the price moves away from it.");
         s.chart("Shares of ACME you own", Unit.SHARES, false);
         s.line("without a risk check", Tone.BAD, in, wild);
         s.line("yours", Tone.BUY, in, owned);
-        s.line("your limit", Tone.DIM, new double[] {0}, new double[] {MAX_POSITION});
+        s.limit("your limit", Tone.BAD, MAX_POSITION);
         s.mark(RUNAWAY, "A program goes wrong", Tone.BAD);
         if (journal) { s.mark(CRASH, "Your order program crashes", Tone.BAD); s.mark(BACK, "It's back", Tone.FACT); }
         s.mark(FLOOD, "Now it floods you", Tone.BAD);
@@ -136,6 +136,7 @@ public final class Scene6 extends Scene {
 
         long everyone = all.stream().filter(Coming::client).count();
         int passed = 0, refused = 0, late = 0, slipped = 0, stopped = 0, most = 0;
+        List<double[]> escaped = new ArrayList<>(), held = new ArrayList<>();
         double harm = 0, waited = 0, total = 0;
         for (int i = 0; i < count; i++) {
             Coming c = all.get(i);
@@ -143,16 +144,18 @@ public final class Scene6 extends Scene {
             total += took[i];
             most = Math.max(most, i - Shift.last(done, in[i]));
             if (c.client) {
-                if (!out[i]) { if (should[i]) refused++; }
+                if (!out[i]) { if (should[i]) { refused++; held.add(new double[] {at, 1}); } else stopped++; }
                 else if (wait > PATIENCE) {
                     double cost = Math.min(60, 10 * wait);
                     late++;
+                    held.add(new double[] {at, 1});
                     waited += cost;
                     s.money(at, s.day * (-cost), "Paid for late orders");
                 } else { passed++; s.money(at, s.day * (1), "Fees"); }
                 s.progress(at, passed / (double) everyone, String.format("%,d client orders sent", passed));
             } else if (out[i] && !should[i]) {
                 slipped++;
+                escaped.add(new double[] {at, 1});
                 harm += c.harm;
                 s.money(at, s.day * (-c.harm), "Bad orders that got out");
                 if (c.order.stock().equals("ACME")) s.dot(c.t, owned[i], owned[i], Tone.BAD);
@@ -162,6 +165,9 @@ public final class Scene6 extends Scene {
                 if (slipped == 0 && stopped % 60 == 0) s.wall(at, "Stopped", String.valueOf(stopped), Tone.BUY);
             }
         }
+        if (slipped == 0 && !journal) s.wall(END - .3, "Stopped", String.valueOf(stopped), Tone.BUY);
+        s.tally("Bad orders that got out", escaped);
+        s.tally("Good orders refused or late", held);
         if (lost != null) lost.show(s);
 
         s.number("Bad orders stopped", String.format("%,d", stopped));
@@ -170,11 +176,11 @@ public final class Scene6 extends Scene {
         s.number("Time for one check", String.format("%,.0f billionths of a second", total / count));
         s.number("Most orders waiting", String.format("%,d", most));
         List<String> say = new ArrayList<>();
-        if (slipped > 0) say.add(String.format("%,d orders got out that broke your limits, and they cost you $%,.0f.", slipped, harm));
+        if (slipped > 0) say.add(String.format("%,d orders got out that broke your limits.", slipped));
         if (refused > 0) say.add(String.format("%,d good client orders were refused.", refused));
-        if (late > 0) say.add(String.format("%,d good orders waited too long, which cost you $%,.0f.", late, waited));
-        if (lost != null && lost.cost() > 0) say.add(String.format("After the crash your program didn't know everything it had done, which cost you $%,.0f.", lost.cost()));
-        if (say.isEmpty()) say.add(lost != null ? "Every bad order was stopped, the good ones got through in time, and the crash cost you nothing." : "Every bad order was stopped, and the good ones got through in time.");
+        if (late > 0) say.add(String.format("%,d good orders waited too long.", late));
+        if (lost != null && lost.cost() > 0) say.add(String.format("After the crash your program didn't know everything it had done."));
+        if (say.isEmpty()) say.add(lost != null ? "Every bad order was stopped, the good ones got through in time, and nothing was lost in the crash." : "Every bad order was stopped, and the good ones got through in time.");
         if (s.day >= 3 && !journal) say.add("The crash isn't part of this day until you've passed 6-2.");
         s.verdict(String.join(" ", say));
     }
@@ -248,7 +254,7 @@ public final class Scene6 extends Scene {
             s.number("Shares it was wrong about", String.format("%,d", wrongShares));
             if (oldIds) s.number("New order numbers", "started too low");
             s.wall(CRASH, "Crash", "", Tone.BAD);
-            s.wall(BACK, cost() > 0 ? "Restart" : "Nothing lost", cost() > 0 ? String.format("-$%,.0f", cost()) : "", cost() > 0 ? Tone.BAD : Tone.BUY);
+            s.wall(BACK, cost() > 0 ? "Restart" : "Nothing lost", "", cost() > 0 ? Tone.BAD : Tone.BUY);
         }
     }
 

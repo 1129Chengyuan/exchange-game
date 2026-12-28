@@ -27,7 +27,7 @@ public final class Scene1 extends Scene {
     @Override public String set() { return "1"; }
     @Override public String station() { return "Your exchange"; }
     @Override public String title() { return "The cancel storm"; }
-    @Override public String about() { return "Traders send their orders to your exchange, and you earn a fee on every trade. When bad news hits, they all cancel at once. Anyone who waits too long for an answer trades somewhere else."; }
+    @Override public String about() { return "Traders send their orders to your exchange. When bad news hits, they all cancel at once. Anyone who waits too long for an answer trades somewhere else."; }
     @Override public String file() { return "Exchange"; }
     @Override public List<String> levels() { return List.of("1-2", "1-3"); }
     @Override public String struggle() { return "lists-2"; }
@@ -104,23 +104,23 @@ public final class Scene1 extends Scene {
         });
         double[] out = Shift.through(in, took, slower);
 
-        String patience = exact(PATIENCE / slower * 1e6);
+        String patience = span(PATIENCE / slower * 1e9);
         s.end = END;
-        s.clock = String.format("One second here is %s millionths of a second.", exact(1e6 / slower));
-        s.client("Traders send you " + String.format("%,d", count) + " orders and cancels", "You earn " + 3 * s.day + " cents for every 100 shares traded. A trader who waits more than " + patience + " millionths of a second trades elsewhere, and you earn nothing.");
+        s.clock = "One second here is " + span(1e9 / slower) + ".";
+        s.client("Traders send you " + String.format("%,d", count) + " orders and cancels", "A trader who waits more than " + patience + " trades elsewhere.");
         s.chart("How long traders wait for your answer", Unit.NANOS, false);
         s.mark(NEWS, "ACME's boss quits. Everyone cancels", Tone.FACT);
         s.wall(0, "ACME " + String.format("%.2f", worth(0) / 100.0), "Open", Tone.PLAIN);
         s.wall(NEWS, "ACME's boss quits", "News", Tone.FACT);
         Tone[] tones = new Tone[count];
-        double[] wait = new double[count], limit = {PATIENCE / slower * 1e9, PATIENCE / slower * 1e9}, sum = {0};
+        double[] wait = new double[count]; double[] sum = {0};
         for (int i = 0; i < count; i++) {
             tones[i] = calls.get(i).order == null ? Tone.BAD : Tone.PLAIN;
             wait[i] = (out[i] - in[i]) / slower * 1e9;
             sum[0] += took[i];
         }
         s.line("wait", Tone.BUY, out, wait);
-        s.line("they give up", Tone.BAD, new double[] {0, END}, limit);
+        s.limit("they give up", Tone.BAD, PATIENCE / slower * 1e9);
         s.queue("Orders and cancels waiting for your class", "Exchange", in, out, tones);
         s.view("book", "levels", levels, "changes", changes, "what", what, "slower", slower);
 
@@ -148,31 +148,38 @@ public final class Scene1 extends Scene {
             }
         }
         // The wall and the bar follow the same trades, in the order they finish.
-        double made = 0;
-        int seen = 0, lost = 0, next = 0;
+        int seen = 0, lost = 0, next = 0, told = 0;
+        double longest = 0;
+        s.score(0, "Traders who left", "0", Tone.BUY);
+        for (double t = .1; t < END; t += .1) {
+            for (; told < count && out[told] <= t; told++) longest = Math.max(longest, wait[told]);
+            s.score(t, "Longest wait so far", span(longest), longest > PATIENCE / slower * 1e9 ? Tone.BAD : Tone.BUY);
+        }
         for (double t = .5; t < END; t += .5) {
             for (; next < count && in[next] + PATIENCE <= t; next++) {
                 if (calls.get(next).order == null || trades.get(next).isEmpty()) continue;
-                if (out[next] - in[next] > PATIENCE) lost++; else if (trades.get(next).equals(got[next])) { seen++; made += trades.get(next).stream().mapToInt(Trade::shares).sum() * FEE * s.day; }
+                if (out[next] - in[next] > PATIENCE) lost++; else if (trades.get(next).equals(got[next])) seen++;
             }
+            s.score(t, "Traders who left", String.format("%,d", lost), lost > 0 ? Tone.BAD : Tone.BUY);
             s.progress(t, all == 0 ? 0 : seen / (double) all, String.format("%,d orders traded, %,d went elsewhere", seen, lost));
-            if (t > NEWS + 2) s.wall(t, lost > 5 ? lost + " traders left" : String.format("ACME %.2f", worth(t) / 100.0), lost > 5 ? "" : String.format("$%,.0f", made), lost > 5 ? Tone.BAD : Tone.PLAIN);
+            if (t > NEWS + 2) s.wall(t, lost > 5 ? lost + " gave up" : String.format("ACME %.2f", worth(t) / 100.0), "", lost > 5 ? Tone.BAD : Tone.PLAIN);
         }
         int most = 0;
         double worst = 0;
         for (int i = 0; i < count; i++) { most = Math.max(most, i - Shift.last(out, in[i])); worst = Math.max(worst, wait[i]); }
-        s.number("Time for one order or cancel", String.format("%,.0f billionths of a second", sum[0] / count));
+        s.number("Time for one order or cancel", span(sum[0] / count));
         s.number("Orders a second it can handle", String.format("%,.0f", 1e9 * count / sum[0]));
         s.number("Orders a second in the storm", String.format("%,.0f", 230 * slower));
         s.number("Most waiting at once", String.format("%,d", most));
         if (wrong + answers > 0) s.number("Wrong answers", String.format("%,d", wrong + answers));
-        s.verdict(wrong > 0 ? String.format("%,d orders got different trades than they should have%s, and you paid $%,d in refunds.", wrong, answers > 0 ? String.format(" and %,d cancels got the wrong answer", answers) : "", (wrong + answers) * REFUND * s.day)
-            : answers > 0 ? String.format("%,d cancels got the wrong answer, and you paid $%,d in refunds.", answers, answers * REFUND * s.day)
-            : left > 0 ? String.format("%,d of %,d traders gave up and traded elsewhere. The longest wait was %s millionths of a second, and they give up after %s.", left, all, exact(worst / 1000), patience)
-            : String.format("Nobody left. The longest wait was %s millionths of a second, and traders give up after %s.", exact(worst / 1000), patience));
+        s.verdict(wrong > 0 ? String.format("%,d orders got different trades than they should have%s.", wrong, answers > 0 ? String.format(", and %,d cancels got the wrong answer", answers) : "")
+            : answers > 0 ? String.format("%,d cancels got the wrong answer.", answers)
+            : left > 0 ? String.format("%,d of %,d traders gave up and traded elsewhere. The longest wait was %s, and they give up after %s.", left, all, span(worst), span(PATIENCE / slower * 1e9))
+            : String.format("Nobody left. The longest wait was %s, and traders give up after %s.", span(worst), span(PATIENCE / slower * 1e9)));
     }
 
-    private static String exact(double v) { return v >= 10 ? String.format("%,.0f", v) : String.format("%.1f", v); }
+    /** Nanoseconds in the unit that fits, as on the graph. */
+    private static String span(double ns) { return ns < 1000 ? String.format("%.0f ns", ns) : ns < 1e6 ? String.format("%.1f µs", ns / 1e3) : String.format("%.1f ms", ns / 1e6); }
 
     /** The trusted exchange: price first, then who came first. */
     private static final class Book {
