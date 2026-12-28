@@ -182,6 +182,8 @@ public final class BuyingVega extends Level {
         return s.toString();
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return VegaBuyerTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal send = day.goal("Buys the right contracts"), count = day.goal("Knows what it owns");
         Random r = day.random;

@@ -138,6 +138,8 @@ final class RecentQuotes extends Job {
         void put(String stock, int price);
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.quoteCache(); }
+
     @Override public void play(Day day) {
         Day.Goal right = day.goal("Remembers the right prices");
         if (!small(day, right, 2, 28, EXAMPLE) || !small(day, right, 1, 10, List.of()) || !small(day, right, 5, 60, List.of())) return;

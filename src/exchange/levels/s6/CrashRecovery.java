@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class CrashRecovery extends Level {
-    @Override public String id() { return "6-2"; }
+    @Override public String id() { return "6-3"; }
     @Override public String title() { return "Crash recovery"; }
     @Override public String problem() { return "The program dies in the middle of sending an order. Everything it knew is gone."; }
     @Override public List<String> skills() { return List.of("files", "checked exceptions", "try-with-resources", "static methods", "overloading", "parsing"); }
@@ -178,6 +178,12 @@ public final class CrashRecovery extends Level {
             """);
     }
 
+
+    @Override public List<exchange.core.Cases.Case> cases() {
+        List<exchange.core.Cases.Case> all = new java.util.ArrayList<>(JournalTests.all());
+        all.addAll(RecoveryTests.all());
+        return all;
+    }
 
     @Override public void play(Day day) throws Exception {
         JournalDay.play(day);

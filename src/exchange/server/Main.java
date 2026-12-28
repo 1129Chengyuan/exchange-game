@@ -3,6 +3,7 @@ package exchange.server;
 import exchange.core.Day;
 import exchange.core.Json;
 import exchange.core.Level;
+import exchange.core.Cases;
 import exchange.core.Extra;
 import exchange.core.Levels;
 import exchange.core.Runner;
@@ -247,6 +248,12 @@ public final class Main {
                 yield files;
             }
             case "run" -> run(l);
+            case "test" -> {
+                synchronized (running) {
+                    for (String f : l.files()) if (work.writes(l, f)) work.checkpoint(l.folder(), f);
+                    yield runner.test(l, work.sources(l, passed), Workspace.officials(root.resolve("levels/solutions"), l instanceof Extra e ? e.base() : l));
+                }
+            }
             case "trace" -> {
                 synchronized (running) {
                     yield ide.trace(l, work.sources(l, passed), work.lent(l, passed).keySet(), Long.parseLong(q.get("seed")), Integer.parseInt(q.get("event")));
@@ -401,7 +408,7 @@ public final class Main {
             List<Object> levels = new ArrayList<>();
             for (Level l : s.levels()) levels.add(Day.map("id", l.id(), "title", l.title(), "problem", l.problem(), "brief", l.brief(),
                 "skills", l.skills(), "hints", l.hints(), "phrasebook", l.phrasebook().stream().map(List::of).toList(),
-                "files", l.files(), "writes", l.files().stream().filter(f -> work.writes(l, f)).toList(), "folder", l.folder(), "progress", done.get(l.id()), "extra", extra(l, done)));
+                "files", l.files(), "writes", l.files().stream().filter(f -> work.writes(l, f)).toList(), "folder", l.folder(), "tested", l.cases().stream().map(Cases.Case::method).distinct().toList(), "progress", done.get(l.id()), "extra", extra(l, done)));
             sets.add(Day.map("id", s.id(), "title", s.title(), "about", s.about(), "levels", levels));
         }
         Path session = root.resolve("save/session.json");

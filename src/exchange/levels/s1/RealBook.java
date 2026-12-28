@@ -6,62 +6,29 @@ import exchange.core.Day;
 import exchange.core.Day.Tone;
 import exchange.core.Level;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 public final class RealBook extends Level {
-    @Override public String id() { return "1-3"; }
+    @Override public String id() { return "1-4"; }
     @Override public String title() { return "The real order book"; }
     @Override public String problem() { return "Everyone is using your exchange. The line is 32,000 orders long, and it can't keep up."; }
     @Override public List<String> skills() { return List.of("choosing data structures", "nested classes", "maps and iterators", "Big-O"); }
     @Override public List<String> files() { return List.of("Exchange"); }
 
-    private static final List<Market.Step> EXAMPLE = List.of(
-        Market.Step.submit(1, Side.SELL, 2510, 50, "Order 1 waits."),
-        Market.Step.submit(2, Side.SELL, 2510, 40, "Order 2 waits behind order 1, at the same price."),
-        Market.Step.submit(3, Side.SELL, 2515, 30, "Order 3 waits."),
-        Market.Step.depth(Side.SELL, 2, "Orders 1 and 2 add up to 90 at 2510."),
-        Market.Step.change(1, 30, "It shrinks from 50 to 30, so it keeps its place in front of order 2."),
-        Market.Step.submit(4, Side.BUY, 2510, 20, "Order 1 is still first. It has 10 left."),
-        Market.Step.change(1, 80, "It grows from 10 to 80, so it moves behind order 2."),
-        Market.Step.submit(5, Side.BUY, 2510, 50, "Order 2 is now first and sells all 40. Order 1 sells 10 and has 70 left."),
-        Market.Step.depth(Side.SELL, 5, "Only two prices have anyone waiting."),
-        Market.Step.market(6, Side.BUY, 120, "It takes 70 at 2510 and 30 at 2515. No sellers are left, so the other 20 are dropped."),
-        Market.Step.bid("Order 6 didn't stay to wait."),
-        Market.Step.change(6, 10, "Order 6 isn't waiting."),
-        Market.Step.depth(Side.SELL, 3, "Nobody is waiting to sell."));
-
     @Override public String brief() {
         return """
-            This is what a real exchange runs on: an order book. It does more than yours does now, and it stays fast however many orders are waiting.
+            Your exchange gives the right answers. But the longer the line gets, the longer every search through your lists takes. This level is only about speed, and what you build is what a real exchange runs on: an order book.
 
-            ## What to write
-            Three new methods in `Exchange`: `submitMarket`, `change`, and `depth`. Then make the whole class fast. `submit`, `cancel`, `bestBid`, and `bestAsk` must return exactly what they do now.
+            ## What to change
+            How `Exchange` stores its orders. There are no new methods, and every method must return exactly what it does now.
 
-            How you store the orders is up to you, and your lists won't be fast enough. Decide what every method needs to find quickly before you write any code.
+            Your lists won't be fast enough. Before you write any code, decide what each method needs to find quickly:
+            - `submit` and `submitMarket` need the best price on the other side, and the first order in line at that price.
+            - `cancel` and `change` need one order, by its id.
+            - `depth` needs the next few prices after the best, each with its total number of shares.
+            - `bestBid` and `bestAsk` need only the best price.
 
-            ## List<Trade> submitMarket(Order order)
-            A market order trades right away at whatever prices are available.
-            - It takes the best waiting orders first, by the same rules as `submit`, but no price is too high or too low. Ignore `order.price()`, which is 0.
-            - It never waits. If the other side runs out, the shares that are left are dropped.
-            - Return the trades in the order they happened, or an empty list.
-
-            ## boolean change(long id, int shares)
-            Sets how many shares a waiting order still wants. Its price and id stay the same.
-            - If `shares` is less than or equal to what it has left now, it keeps its place in line.
-            - If `shares` is more than it has left now, it goes to the back of the line at its price, behind every order already waiting there. Otherwise people could hold a place with a tiny order and grow it later.
-            - Return `true` if the order was waiting. Return `false` and change nothing if it wasn't. A change never causes a trade.
-
-            ## List<PriceLevel> depth(Side side, int levels)
-            Shows the market how many shares are waiting at each price.
-            - Return one `PriceLevel` for each price that has orders waiting on that side, with the shares of all of those orders added together.
-            - Best price first: highest first for `Side.BUY`, lowest first for `Side.SELL`.
-            - Return at most `levels` of them. If fewer prices have anyone waiting, return those. If none do, return an empty list.
-
-            ## Example
-            These calls happen one after another on the same exchange. The trading day opens with the same calls.
-
-            %s
+            Compile and test still checks each method, so you'll see right away if a change breaks something.
 
             ## How fast
             After a normal day, the game fills your exchange with 1,000 waiting orders, then doubles that up to 32,000. Each time, it measures a mix of `submit`, `cancel`, `change`, and `depth(side, 5)`. With 32,000 orders waiting, one call must take less than 10 µs on average. A µs is a millionth of a second.
@@ -74,7 +41,7 @@ public final class RealBook extends Level {
             - Ids are never used twice, by any kind of order, and they go up as orders arrive.
             - `shares` and `levels` are always 1 or more.
             - Limit prices are always above 0.
-            """.formatted(Market.example(EXAMPLE)).replace("**", "");
+            """.replace("**", "");
     }
 
     @Override public List<String> hints() {
@@ -101,32 +68,12 @@ public final class RealBook extends Level {
             row("class Line: inside another class", "private static class Line { ... }"));
     }
 
-    @Override public Map<String, List<Add>> adds() {
-        return Map.of("Exchange", List.of(
-            new Add("submitMarket", """
-                /** Trades at any price, best first. Shares that find nobody are dropped. */
-                public List<Trade> submitMarket(Order order) {
-                    return List.of();
-                }
-                """),
-            new Add("change", """
-                /** Sets the shares a waiting order still wants. Growing sends it to the back of the line at its price. */
-                public boolean change(long id, int shares) {
-                    return false;
-                }
-                """),
-            new Add("depth", """
-                /** The best prices on one side, best first, with all the shares waiting at each. At most `levels` of them. */
-                public List<PriceLevel> depth(Side side, int levels) {
-                    return List.of();
-                }
-                """)));
-    }
-
     @Override public int limitSeconds() { return 14; }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return MethodTests.third(); }
+
     @Override public void play(Day day) {
-        new Market.Session(day, 3).play(EXAMPLE, 110);
+        new Market.Session(day, 3).play(NewMethods.EXAMPLE, 110);
         if (day.seed != 1 || !day.ok()) return; // one speed run is enough, and only for code that works
         Day.Goal fast = day.goal("Under 10 µs a call with 32,000 orders waiting");
         day.unwatch("Exchange");

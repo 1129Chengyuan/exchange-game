@@ -12,8 +12,8 @@ public class RiskGate {
     /** The last price of each stock, in cents. */
     private final Map<String, Integer> prices = new HashMap<>();
 
-    /** When the orders of the last second went out, oldest first. */
-    private final Deque<Long> sent = new ArrayDeque<>();
+    /** When each order that was let through went out. */
+    private final List<Long> sent = new ArrayList<>();
 
     /** Volatile, because the button may be pressed on another thread. */
     private volatile boolean stopped;
@@ -48,10 +48,11 @@ public class RiskGate {
         // Multiplying instead of dividing keeps the comparison exact. The long leaves room for big prices.
         if (Math.abs(order.price() - last) * 100L > (long) last * maxPercent) return Verdict.no("price too far from " + last);
 
-        while (!sent.isEmpty() && sent.peekFirst() <= millis - 1000) sent.pollFirst();
-        if (sent.size() >= maxPerSecond) return Verdict.no("already " + sent.size() + " orders in the last second");
+        int recent = 0;
+        for (long t : sent) if (millis - t < 1000) recent++;
+        if (recent >= maxPerSecond) return Verdict.no("already " + recent + " orders in the last second");
 
-        sent.addLast(millis); // only orders that really go out count
+        sent.add(millis); // only orders that really go out count
         return Verdict.OK;
     }
 

@@ -183,6 +183,8 @@ public final class LostShares extends Level {
 
     private static final int THREADS = 4;
 
+    @Override public List<exchange.core.Cases.Case> cases() { return PositionsTests.all(); }
+
     @Override public void play(Day day) {
         Floor.catchCrashes();
         Day.Goal alone = day.goal("Right with one thread");

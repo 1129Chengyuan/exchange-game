@@ -134,6 +134,8 @@ public final class EvenPieces extends Level {
         return day.call(Strategy.class, lot == 1 ? day.createNamed(label, "Steady") : day.createNamed(label, "Steady", lot));
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return SteadyTests.all(); }
+
     @Override public void play(Day day) {
         int lot = day.seed == 1 ? 100 : day.seed == 3 ? 50 : 1;
         PriceWorld w = day.seed == 1 ? world(24) : day.seed == 2 ? new PriceWorld(22, 90, 80, 31_417).thin(0.4)

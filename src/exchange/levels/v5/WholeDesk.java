@@ -176,5 +176,7 @@ public final class WholeDesk extends Level {
             """);
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return DeskTests.first(); }
+
     @Override public void play(Day day) { DeskDay.play(day, false, false); }
 }

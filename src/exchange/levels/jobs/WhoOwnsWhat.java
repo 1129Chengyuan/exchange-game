@@ -100,6 +100,8 @@ final class WhoOwnsWhat extends Job {
 
     private static final String[] TREES = {"Oak", "Elm", "Ash", "Fir", "Yew", "Birch", "Cedar", "Maple", "Hazel", "Alder", "Larch", "Rowan", "Beech", "Aspen", "Holly", "Laurel", "Olive", "Willow", "Poplar", "Linden"};
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.holdings(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every company's total is right");

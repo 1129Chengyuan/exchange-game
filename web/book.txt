@@ -43,6 +43,7 @@ setup: List<Integer> a = new ArrayList<>(List.of(3, 1, 2));
 > a.removeLast() | a.pop() | Removes the last element and returns it. | O(1) | 2
 > a.remove(0) | a.pop(0) | Removes the element at a position and returns it. | O(n) | 3
 > a.remove(Integer.valueOf(3)); | a.remove(3) | Removes the first element that equals 3. | O(n) | a: [1, 2]
+> a.remove(Integer.valueOf(9)) | a.remove(9) if 9 in a else None | If it isn't there, nothing changes and you get `false`. Python would raise a `ValueError`. | O(n) | false
 > a.removeIf(x -> x < 3); | a = [x for x in a if not x < 3] | Removes every element the test is true for. | O(n) | a: [3]
 > a.size() | len(a) | How many elements there are. | O(1) | 3
 > a.isEmpty() | not a | Whether there are none. | O(1) | false

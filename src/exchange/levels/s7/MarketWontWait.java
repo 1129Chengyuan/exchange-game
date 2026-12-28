@@ -134,6 +134,8 @@ public final class MarketWontWait extends Level {
 
     private static final int BURST = 40;
 
+    @Override public List<exchange.core.Cases.Case> cases() { return PipelineTests.all(); }
+
     @Override public void play(Day day) {
         day.watch(false);
         Floor.catchCrashes();

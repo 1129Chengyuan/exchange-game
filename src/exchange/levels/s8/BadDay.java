@@ -93,6 +93,8 @@ public final class BadDay extends Level {
                 """)));
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return SystemTests.second(); }
+
     @Override public void play(Day day) throws Exception {
         Street.Trouble trouble = new Street.Trouble(true, day.seed == 3, false);
         Street.play(day, day.seed, trouble);

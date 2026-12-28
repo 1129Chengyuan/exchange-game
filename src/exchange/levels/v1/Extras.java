@@ -18,7 +18,7 @@ import javax.lang.model.element.Modifier;
 
 public final class Extras {
     public static final List<Extra> ALL = List.of(
-        new Extra(new OptionChain(),
+        new Extra(new FastChain(),
             new Goal("free-updates", "Free updates", Extras::update, 0, "byte for each update", "bytes for each update",
                 "New prices for a contract that's already listed must create 0 bytes of new objects. A map can't hold an `int`, so `put(c.strike(), quote)` quietly makes an `Integer` object for each update, and prices update all day.",
                 List.of("Creating objects", "TreeMap", "Comparator"),

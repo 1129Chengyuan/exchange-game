@@ -170,6 +170,8 @@ public final class WhereFrom extends Level {
         return s.append("\ntrade(C100, SELL, ").append(CLOSE.prices().get(C) - 20).append(", 4)\n\nexplain(C100, close)\n=> ").append(say(p.explain(C, CLOSE)).replace(", vega", ",\n   vega").replace(", trades", ",\n   trades")).append("\nWe sold 4 for 20 less than they cost in the evening.\n```").toString();
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return ProfitReportTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal why = day.goal("Explains every contract"), stock = day.goal("Adds up each stock"), odd = day.goal("Finds the surprises");
         Pricing m = new Pricing(1);

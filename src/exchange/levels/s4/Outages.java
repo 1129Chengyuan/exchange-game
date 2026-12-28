@@ -15,7 +15,7 @@ import java.util.Map;
 import static exchange.levels.s4.Answers.*;
 
 public final class Outages extends Level {
-    @Override public String id() { return "4-3"; }
+    @Override public String id() { return "4-4"; }
     @Override public String title() { return "Outages"; }
     @Override public String problem() { return "Harbor stops answering while it has 80 of your shares."; }
     @Override public List<String> skills() { return List.of("sets", "state between calls", "redesigning a class"); }
@@ -112,6 +112,8 @@ public final class Outages extends Level {
                 }
                 """)));
     }
+
+    @Override public List<exchange.core.Cases.Case> cases() { return RouterTests.outages(); }
 
     @Override public void play(Day day) {
         // A router that hasn't had an order yet must return an empty list.

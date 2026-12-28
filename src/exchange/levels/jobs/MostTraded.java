@@ -101,6 +101,8 @@ final class MostTraded extends Job {
 
     interface Calls { List<String> top(List<Order> orders, int count); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.topStocks(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("The right stocks, in the right order");

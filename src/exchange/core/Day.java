@@ -77,6 +77,9 @@ public final class Day {
         public boolean failed() { return failed; }
     }
 
+    /** For creating and calling the player's classes outside a market day. */
+    public static Day forTests() { return new Day(0); }
+
     Day(long seed) {
         this.seed = seed;
         this.random = new Random(seed * 7919 + 17);

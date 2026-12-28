@@ -102,6 +102,8 @@ final class OrderPairs extends Job {
 
     private static Order sell(int id, int shares) { return new Order(id, NAMES[id % NAMES.length], "ACME", Side.SELL, 2500, shares); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.pairFinder(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every pair is the right one");

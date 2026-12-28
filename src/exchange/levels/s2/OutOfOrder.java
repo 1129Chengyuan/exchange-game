@@ -116,5 +116,7 @@ public final class OutOfOrder extends Level {
                 """)));
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return TrackerTests.second(); }
+
     @Override public void play(Day day) { Floor.play(day, EXAMPLE, true, 20); }
 }

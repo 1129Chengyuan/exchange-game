@@ -43,6 +43,48 @@ public final class Runner {
         return sources.stream().filter(p -> !p.toString().contains("/levels/solutions/")).toList();
     }
 
+    /** Runs the small tests of a level, one method after another. */
+    public String test(Level level, List<Path> sources, List<Path> solution) throws IOException, InterruptedException {
+        Path work = Files.createTempDirectory("exchange-test");
+        try {
+            List<Object> errors = compile(sources, work, new StringBuilder());
+            if (!errors.isEmpty()) return Json.write(Day.map("status", "compile", "passed", false, "errors", errors));
+            List<Cases.Case> all = level.cases();
+            Path right = Files.createDirectories(work.resolve("right"));
+            if (!compile(solution, right, new StringBuilder()).isEmpty()) return failure("game", "The game itself hit a bug. This isn't your code.", "").json();
+            String skip = String.join(",", Cases.unwritten(Count.read(own(sources))));
+            Path out = work.resolve("cases.jsonl"), said = work.resolve("said.txt");
+            List<String> done = new ArrayList<>();
+            int ended = 0;
+            while (done.size() < all.size() && ended < 4) {
+                List<String> start = command(classes, work, "exchange.core.CaseChild", level.id(), out.toString(), "" + done.size(), skip);
+                start.add(1, "-Dexchange.right=" + right);
+                Process p = new ProcessBuilder(start)
+                    .directory(work.toFile()).redirectErrorStream(true).redirectOutput(said.toFile()).start();
+                try { p.waitFor(CaseChild.LIMIT_MS * 3L + 5000, TimeUnit.MILLISECONDS); } finally { p.destroyForcibly().waitFor(); }
+                int before = done.size();
+                done = Files.exists(out) ? new ArrayList<>(Files.readAllLines(out)) : done;
+                ended++;
+                if (done.size() > before && done.getLast().contains("Still running after")) { // one loop per method is enough, and the next method may be fine
+                    StringBuilder rest = new StringBuilder();
+                    for (int i = done.size(); i < all.size() && all.get(i).method().equals(all.get(done.size() - 1).method()); i++) rest.append(Json.write(Cases.result(all.get(i), "unchecked", List.of(), null, ""))).append("\n");
+                    Files.writeString(out, rest, java.nio.file.StandardOpenOption.APPEND);
+                    done = new ArrayList<>(Files.readAllLines(out));
+                    continue;
+                }
+                if (done.size() < all.size()) { // it ended without saying anything about this case
+                    Object problem = Day.map("call", "", "file", "", "line", 0, "message", "Your code ended the whole program", "explain", "Remove any call to System.exit. Use return to leave a method.");
+                    Files.writeString(out, Json.write(Cases.result(all.get(done.size()), "bad", List.of(), problem, "")) + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                    done = new ArrayList<>(Files.readAllLines(out));
+                }
+            }
+            for (int i = done.size(); i < all.size(); i++) done.add(Json.write(Cases.result(all.get(i), "unchecked", List.of(), null, "")));
+            return "{\"status\":\"tested\",\"cases\":[" + String.join(",", done) + "]}";
+        } finally {
+            deleteTree(work);
+        }
+    }
+
     /** One station's day on the trading floor. */
     public Outcome floor(String set, int day, List<Path> sources) throws IOException, InterruptedException {
         return run(sources, 35, (work, out) -> command(classes, work, "exchange.floor.FloorChild", set, String.valueOf(day), out.toString()));

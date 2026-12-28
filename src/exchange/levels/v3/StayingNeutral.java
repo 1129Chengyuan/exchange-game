@@ -182,6 +182,8 @@ public final class StayingNeutral extends Level {
         return s.toString().stripTrailing() + "\n```";
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return HedgerTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal order = day.goal("Sends the right hedges"), count = day.goal("Keeps count of its shares");
         Plain real = new Plain("ACME", 200, 100, 1000, 1);

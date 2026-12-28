@@ -87,6 +87,8 @@ final class SharedPhones extends Job {
 
     private static final String[] PEOPLE = {"Ada", "Bo", "Cy", "Di", "Eli", "Fay", "Gus", "Hal", "Ida", "Jo", "Kai", "Lou", "Mo", "Nan", "Oz", "Pam", "Quin", "Ray", "Sue", "Ty"};
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.linkedAccounts(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every account is in the right group");

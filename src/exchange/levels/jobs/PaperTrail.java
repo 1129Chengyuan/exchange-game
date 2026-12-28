@@ -153,6 +153,8 @@ final class PaperTrail extends Job {
         return ends.expect(after.equals(all) && (n == 0 || all.getLast().next == (round ? all.get(back) : null)), "goesRound changed the chain");
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.trail(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal turned = day.goal("Chains are turned around");

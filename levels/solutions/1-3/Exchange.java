@@ -1,26 +1,16 @@
 import desk.*;
 import java.util.*;
 
-/** An order book: prices in order, and at each price a line of orders. */
+/** Matches people who want to buy with people who want to sell. */
 public class Exchange {
 
-    /** Everyone waiting at one price, first in line first. */
-    private static class Level {
-        final LinkedHashMap<Long, Order> line = new LinkedHashMap<>();
-        int shares; // the total of everyone in line
-    }
-
-    // The best price is the first key on both sides. A price with nobody waiting is never in the map.
-    private final TreeMap<Integer, Level> buyers = new TreeMap<>(Comparator.reverseOrder());
-    private final TreeMap<Integer, Level> sellers = new TreeMap<>();
-
-    /** Every waiting order by id, with the shares it has left. */
-    private final Map<Long, Order> waiting = new HashMap<>();
+    private final List<Order> buyers = new ArrayList<>();
+    private final List<Order> sellers = new ArrayList<>();
 
     public List<Trade> submit(Order order) {
         List<Trade> trades = new ArrayList<>();
         int left = trade(order, order.price(), trades);
-        if (left > 0) add(order.withShares(left));
+        if (left > 0) side(order.side()).add(order.withShares(left));
         return trades;
     }
 
@@ -31,92 +21,82 @@ public class Exchange {
         return trades;
     }
 
-    /** Trades until the order is done or the best price is past the limit. Returns the shares still needed. */
+    /** Trades with the other side, no worse than limit. Returns the shares that are left. */
     private int trade(Order order, int limit, List<Trade> trades) {
         boolean buying = order.side() == Side.BUY;
-        TreeMap<Integer, Level> others = side(order.side().other());
+        List<Order> others = side(order.side().other());
         int left = order.shares();
-        while (left > 0 && !others.isEmpty()) {
-            int price = others.firstKey();
-            if (buying ? price > limit : price < limit) break;
-            Order first = others.firstEntry().getValue().line.values().iterator().next();
-            int n = Math.min(left, first.shares());
+        while (left > 0) {
+            Order best = best(others);
+            if (best == null || (buying ? best.price() > limit : best.price() < limit)) break;
+            int n = Math.min(left, best.shares());
             trades.add(buying
-                    ? new Trade(order.id(), first.id(), price, n)
-                    : new Trade(first.id(), order.id(), price, n));
+                    ? new Trade(order.id(), best.id(), best.price(), n)
+                    : new Trade(best.id(), order.id(), best.price(), n));
             left -= n;
-            if (n == first.shares()) remove(first);
-            else resize(first, first.shares() - n);
+            if (n == best.shares()) others.remove(best);
+            else others.set(others.indexOf(best), best.withShares(best.shares() - n));
         }
         return left;
     }
 
-    /** Takes a waiting order off the exchange. Returns true if it was still waiting. */
+    private List<Order> side(Side side) {
+        return side == Side.BUY ? buyers : sellers;
+    }
+
+    /** The order that should trade next, or null. Only a strictly better price replaces it, so ties go to the earliest. */
+    private Order best(List<Order> orders) {
+        Order best = null;
+        for (Order o : orders) {
+            if (best == null || (o.side() == Side.BUY ? o.price() > best.price() : o.price() < best.price())) best = o;
+        }
+        return best;
+    }
+
+    /** Someone changed their mind. Returns true if the order was still waiting. */
     public boolean cancel(long id) {
-        Order order = waiting.get(id);
-        if (order == null) return false;
-        remove(order);
-        return true;
+        return buyers.removeIf(o -> o.id() == id) || sellers.removeIf(o -> o.id() == id);
     }
 
     /** Sets the shares a waiting order still wants. Growing sends it to the back of the line at its price. */
     public boolean change(long id, int shares) {
-        Order order = waiting.get(id);
-        if (order == null) return false;
-        if (shares <= order.shares()) {
-            resize(order, shares);
-        } else {
-            remove(order);
-            add(order.withShares(shares));
+        return change(buyers, id, shares) || change(sellers, id, shares);
+    }
+
+    private static boolean change(List<Order> orders, long id, int shares) {
+        for (int i = 0; i < orders.size(); i++) {
+            Order o = orders.get(i);
+            if (o.id() != id) continue;
+            if (shares <= o.shares()) {
+                orders.set(i, o.withShares(shares)); // the same place in line
+            } else {
+                orders.remove(i);
+                orders.add(o.withShares(shares)); // the back of the line
+            }
+            return true;
         }
-        return true;
-    }
-
-    public int bestBid() {
-        return buyers.isEmpty() ? 0 : buyers.firstKey();
-    }
-
-    public int bestAsk() {
-        return sellers.isEmpty() ? 0 : sellers.firstKey();
+        return false;
     }
 
     /** The best prices on one side, best first, with all the shares waiting at each. */
     public List<PriceLevel> depth(Side side, int levels) {
+        Map<Integer, Integer> shares = side == Side.BUY ? new TreeMap<>(Comparator.reverseOrder()) : new TreeMap<>();
+        for (Order o : side(side)) shares.merge(o.price(), o.shares(), Integer::sum);
         List<PriceLevel> out = new ArrayList<>();
-        for (Map.Entry<Integer, Level> e : side(side).entrySet()) {
+        for (Map.Entry<Integer, Integer> e : shares.entrySet()) {
             if (out.size() == levels) break;
-            out.add(new PriceLevel(e.getKey(), e.getValue().shares));
+            out.add(new PriceLevel(e.getKey(), e.getValue()));
         }
         return out;
     }
 
-    private TreeMap<Integer, Level> side(Side side) {
-        return side == Side.BUY ? buyers : sellers;
+    public int bestBid() {
+        Order best = best(buyers);
+        return best == null ? 0 : best.price();
     }
 
-    /** Puts an order at the back of the line at its price. */
-    private void add(Order order) {
-        Level level = side(order.side()).computeIfAbsent(order.price(), p -> new Level());
-        level.line.put(order.id(), order);
-        level.shares += order.shares();
-        waiting.put(order.id(), order);
-    }
-
-    private void remove(Order order) {
-        TreeMap<Integer, Level> side = side(order.side());
-        Level level = side.get(order.price());
-        level.line.remove(order.id());
-        level.shares -= order.shares();
-        if (level.line.isEmpty()) side.remove(order.price());
-        waiting.remove(order.id());
-    }
-
-    /** Changes the shares of a waiting order without moving it. */
-    private void resize(Order order, int shares) {
-        Order now = order.withShares(shares);
-        Level level = side(order.side()).get(order.price());
-        level.line.put(order.id(), now); // a key that's already there keeps its place
-        level.shares += shares - order.shares();
-        waiting.put(order.id(), now);
+    public int bestAsk() {
+        Order best = best(sellers);
+        return best == null ? 0 : best.price();
     }
 }

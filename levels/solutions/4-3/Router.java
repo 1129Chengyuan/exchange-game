@@ -11,13 +11,6 @@ public class Router {
     /** The last few results of each exchange, oldest first. */
     private final Map<String, Deque<Result>> results = new HashMap<>();
 
-    private final Set<String> down = new HashSet<>();
-
-    // The current order. A share needs a place unless it's filled or on its way to an exchange.
-    private Side side;
-    private int limit;
-    private int needPlace = 0;
-
     /** How far we've got in one exchange's book. */
     private static class Cursor {
         final String venue;
@@ -46,30 +39,22 @@ public class Router {
     }
 
     public List<Slice> route(Side side, int shares, int limit, List<VenueBook> books) {
-        this.side = side;
-        this.limit = limit;
-        this.needPlace = shares;
-        return reroute(books);
-    }
-
-    /** Finds a place for the shares of the current order that need one. */
-    public List<Slice> reroute(List<VenueBook> books) {
         PriorityQueue<Cursor> queue = new PriorityQueue<>(
                 Comparator.comparingInt(Cursor::cost).thenComparingInt(c -> c.place));
         for (int i = 0; i < books.size(); i++) {
-            if (down.contains(books.get(i).venue())) continue;
             Cursor cursor = new Cursor(books.get(i), i, side);
             if (!cursor.done()) queue.offer(cursor);
         }
 
         List<Slice> slices = new ArrayList<>();
-        while (needPlace > 0 && !queue.isEmpty()) {
+        int left = shares;
+        while (left > 0 && !queue.isEmpty()) {
             Cursor best = queue.poll();
             PriceLevel level = best.level();
             if (!within(side, level.price(), limit)) continue; // the rest of this exchange is worse, but others may be fine
-            int n = Math.min(needPlace, expected(best.venue, level.shares()));
+            int n = Math.min(left, expected(best.venue, level.shares()));
             if (n > 0) add(slices, best.venue, level.price(), n);
-            needPlace -= n;
+            left -= n;
             best.next++;
             if (!best.done()) queue.offer(best);
         }
@@ -81,16 +66,6 @@ public class Router {
         Deque<Result> recent = results.computeIfAbsent(asked.venue(), k -> new ArrayDeque<>());
         recent.addLast(new Result(asked.shares(), filled));
         if (recent.size() > REMEMBERED) recent.removeFirst();
-        needPlace += asked.shares() - filled;
-    }
-
-    /** Slices already on their way there may still trade, so they don't need a new place yet. */
-    public void down(String venue) {
-        down.add(venue);
-    }
-
-    public void up(String venue) {
-        down.remove(venue);
     }
 
     /** How many of the shares shown are likely to be there, going by the exchange's recent record. */

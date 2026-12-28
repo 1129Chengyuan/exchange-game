@@ -23,7 +23,7 @@ import javax.lang.model.element.Modifier;
 
 public final class Extras {
     public static final List<Extra> ALL = List.of(
-        new Extra(new BestPrice(),
+        new Extra(new FastRouter(),
             new Goal("no-change", "Objects that never change", Extras::changing, 0, "thing that can change", "things that can change",
                 "Each field that isn't `final` counts, and so does each line that writes into an array. Changing an object while it's in a `PriorityQueue` breaks the queue's order without any error, and an object that can't change can't cause that.",
                 List.of("Records", "Classes", "PriorityQueue"),
@@ -80,14 +80,14 @@ public final class Extras {
         return c.getMembers().stream().filter(VariableTree.class::isInstance).map(VariableTree.class::cast);
     }
 
-    // ---------------------------------------------------------------- 4-2
+    // ---------------------------------------------------------------- 4-3
 
     private static boolean asksIfThere(Tree t) {
         return t.getKind() == Tree.Kind.NULL_LITERAL
             || t instanceof MethodInvocationTree m && m.getMethodSelect() instanceof MemberSelectTree s && s.getIdentifier().contentEquals("containsKey");
     }
 
-    // ---------------------------------------------------------------- 4-3
+    // ---------------------------------------------------------------- 4-4
 
     /** The number of fields in the class that has the most. */
     private static long mostFields(List<CompilationUnitTree> code) {

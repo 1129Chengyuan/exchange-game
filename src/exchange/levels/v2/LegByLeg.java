@@ -143,6 +143,8 @@ public final class LegByLeg extends Level {
         s.append("next(").append(step).append(")\n=> ").append(orders(w.next(step)).replace("C 9 100.00", "C100").replace("C 9 105.00", "C105")).append("\n").append(why).append("\n\n");
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return WorkerTests.working(); }
+
     @Override public void play(Day day) {
         Random r = day.random;
         Day.Goal send = day.goal("Sends the right orders"), count = day.goal("Keeps count of legs and cash"), loose = day.goal("Knows when it's finished");

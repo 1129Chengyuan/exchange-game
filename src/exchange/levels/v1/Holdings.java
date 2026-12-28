@@ -4,7 +4,7 @@ import desk.*;
 import exchange.core.Day;
 import java.util.*;
 
-/** What v1-2 and v1-3 share: the player's OptionBook, and a trusted one that remembers every trade and starts over each time. */
+/** What v1-3 and v1-4 share: the player's OptionBook, and a trusted one that remembers every trade and starts over each time. */
 final class Holdings {
     private Holdings() {}
 

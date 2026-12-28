@@ -115,6 +115,8 @@ final class PriceBackThen extends Job {
     /** Milliseconds as minutes, seconds, and thousandths. */
     private static String time(long ms) { return String.format("%d:%02d.%03d", ms / 60_000, ms / 1000 % 60, ms % 1000); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.priceHistory(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every price is the one from that moment");

@@ -117,6 +117,8 @@ public final class FirstTrades extends Level {
             """);
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return MethodTests.first(); }
+
     @Override public void play(Day day) {
         new Market.Session(day, 1).play(EXAMPLE, 60);
     }

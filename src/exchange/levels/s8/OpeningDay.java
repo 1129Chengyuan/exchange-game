@@ -135,6 +135,8 @@ public final class OpeningDay extends Level {
             """);
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return SystemTests.first(); }
+
     @Override public void play(Day day) throws Exception {
         Street.Trouble calm = new Street.Trouble(false, false, false);
         Street.play(day, day.seed, calm);

@@ -155,5 +155,7 @@ public final class OrdersAndPositions extends Level {
             """);
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return TrackerTests.first(); }
+
     @Override public void play(Day day) { Floor.play(day, EXAMPLE, false, 22); }
 }

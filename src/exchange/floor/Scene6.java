@@ -48,7 +48,7 @@ public final class Scene6 extends Scene {
     @Override public String title() { return "The runaway"; }
     @Override public String about() { return "One of your trading programs goes wrong and starts firing orders. Every order goes through your gate, good and bad. The bad ones have to be stopped, and the good ones can't be kept waiting."; }
     @Override public String file() { return "RiskGate"; }
-    @Override public List<String> levels() { return List.of("6-1", "6-2"); }
+    @Override public List<String> levels() { return List.of("6-1", "6-2", "6-3"); }
     @Override public String struggle() { return "never-forgets-2"; }
     @Override public int struggleDay() { return 5; }
     @Override public List<String> days() {
@@ -181,7 +181,7 @@ public final class Scene6 extends Scene {
         if (late > 0) say.add(String.format("%,d good orders waited too long.", late));
         if (lost != null && lost.cost() > 0) say.add(String.format("After the crash your program didn't know everything it had done."));
         if (say.isEmpty()) say.add(lost != null ? "Every bad order was stopped, the good ones got through in time, and nothing was lost in the crash." : "Every bad order was stopped, and the good ones got through in time.");
-        if (s.day >= 3 && !journal) say.add("The crash isn't part of this day until you've passed 6-2.");
+        if (s.day >= 3 && !journal) say.add("The crash isn't part of this day until you've passed 6-3.");
         s.verdict(String.join(" ", say));
     }
 

@@ -4,13 +4,6 @@ import java.util.*;
 /** Splits an order between exchanges, so that each share gets the best price after fees. */
 public class Router {
 
-    private static final int REMEMBERED = 5;
-
-    private record Result(int asked, int filled) {}
-
-    /** The last few results of each exchange, oldest first. */
-    private final Map<String, Deque<Result>> results = new HashMap<>();
-
     /** How far we've got in one exchange's book. */
     private static class Cursor {
         final String venue;
@@ -52,32 +45,13 @@ public class Router {
             Cursor best = queue.poll();
             PriceLevel level = best.level();
             if (!within(side, level.price(), limit)) continue; // the rest of this exchange is worse, but others may be fine
-            int n = Math.min(left, expected(best.venue, level.shares()));
-            if (n > 0) add(slices, best.venue, level.price(), n);
+            int n = Math.min(left, level.shares());
+            add(slices, best.venue, level.price(), n);
             left -= n;
             best.next++;
             if (!best.done()) queue.offer(best);
         }
         return slices;
-    }
-
-    /** Some of the shares an exchange showed may have been gone. Remember how it went. */
-    public void result(Slice asked, int filled) {
-        Deque<Result> recent = results.computeIfAbsent(asked.venue(), k -> new ArrayDeque<>());
-        recent.addLast(new Result(asked.shares(), filled));
-        if (recent.size() > REMEMBERED) recent.removeFirst();
-    }
-
-    /** How many of the shares shown are likely to be there, going by the exchange's recent record. */
-    private int expected(String venue, int shown) {
-        Deque<Result> recent = results.get(venue);
-        if (recent == null) return shown;
-        long asked = 0, filled = 0;
-        for (Result r : recent) {
-            asked += r.asked();
-            filled += r.filled();
-        }
-        return (int) Math.max(shown * filled / asked, shown / 10);
     }
 
     private static boolean within(Side side, int price, int limit) {

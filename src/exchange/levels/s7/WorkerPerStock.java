@@ -116,6 +116,8 @@ public final class WorkerPerStock extends Level {
     private static final String[] STOCKS = {"ACME", "NOVA", "UMBRA", "COBALT", "WILLOW", "VELVET", "SUMMIT", "JUNIPER"};
     private static final int COUNT = 4, RUSH = 64;
 
+    @Override public List<exchange.core.Cases.Case> cases() { return WorkersTests.all(); }
+
     @Override public void play(Day day) {
         day.watch(false);
         Floor.catchCrashes();

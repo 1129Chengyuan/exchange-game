@@ -35,9 +35,9 @@ those trades and keeps their risk under control. docs/levels.md still applies: b
 ## Levels
 | Level | What goes wrong | Player's class |
 |---|---|---|
-| v1-1 The option chain | thousands of quotes, and nobody can find the right contract | `Chain` |
-| v1-2 What we own | buying, selling short, and crossing zero with a 100 multiplier | `OptionBook` |
-| v1-3 Expiry day | options turn into shares, or into nothing | `OptionBook` adds `expire` |
+| v1-1 The option chain, v1-2 Forty thousand contracts | thousands of quotes, and nobody can find the right contract | `Chain` |
+| v1-3 What we own | buying, selling short, and crossing zero with a 100 multiplier | `OptionBook` |
+| v1-4 Expiry day | options turn into shares, or into nothing | `OptionBook` adds `expire` |
 | v2-1 One price for many legs | a package has its own price and its own size | `PackagePricer` |
 | v2-2 Leg by leg | half a package is a risk nobody asked for | `LegWorker` |
 | v2-3 The missing leg | a leg is refused or too slow: finish it or undo it | `LegWorker` adds `late` |

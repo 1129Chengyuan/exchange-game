@@ -34,6 +34,7 @@ public final class Extra extends Level {
     @Override public List<String[]> phrasebook() { return base.phrasebook(); }
     @Override public List<String> files() { return base.files(); }
     @Override public String folder() { return "extra-" + base.id(); }
+    @Override public List<Cases.Case> cases() { return base.cases(); }
     @Override public long[] seeds() { return base.seeds(); }
     @Override public int limitSeconds() { return base.limitSeconds(); }
     @Override public void play(Day day) throws Exception { base.play(day); }

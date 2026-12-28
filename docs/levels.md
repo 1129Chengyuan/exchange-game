@@ -62,9 +62,9 @@ Check uses `build/classes` by default; pass `-Dclasses=$OUT` to use yours. Use J
 `$(/usr/libexec/java_home -v 21)/bin`. If someone else's half-written file breaks your build, compile only
 `src/desk`, `src/exchange/{core,ide,server}` and your own package.
 
-## The 21 levels
+## The 25 levels
 The first version had 52 levels and the player asked for fewer. There are no "from memory" levels: they test
-memorization. Each level is one real problem that is longer than before, 20 to 45 minutes, and still has a single focus.
+memorization. Each level is one real problem that is longer than before, 20 to 45 minutes, and still has a single focus: a level either adds something or makes it fast, not both.
 
 **What, not how.** The brief is always exact about what the code must do. How much it says about building it shrinks:
 - Sets 1 and 2 may suggest a structure.
@@ -74,19 +74,19 @@ memorization. Each level is one real problem that is longer than before, 20 to 4
 
 | Level | About | Player's classes. Public signatures the final system relies on must not change |
 |---|---|---|
-| 1-1 First trades, 1-2 Partial fills and cancels, 1-3 The real order book | matching, then price levels and speed | `Exchange` |
+| 1-1 First trades, 1-2 Partial fills and cancels, 1-3 Three new requests, 1-4 The real order book | matching, then price levels and speed | `Exchange` |
 | 2-1 Orders and positions | what happened to each order, what we own | `OrderTracker`: `void sent(Order)`, `void on(Report)`, `OrderState state(long id)` (null if unknown), `int filled(long id)`, `int left(long id)`, `double averagePrice(long id)`, `int position(String stock)`, `List<Long> open()` (oldest first) |
 | 2-2 Repeated and late messages | the same class survives repeats and any order of arrival | same |
 | 3-1 Live prices | rebuild the book from updates, notice gaps, recover from a snapshot | `MarketView`: `void on(Update)`, `void reset(Snapshot)`, `boolean stale()`, `int bestBid()`, `int bestAsk()` (0 if none), `List<PriceLevel> depth(Side, int levels)` |
-| 3-2 The last minute | sliding window | `Tape`: `void trade(long millis, int price, int shares)`, `long volume(long now)`, `double averagePrice(long now)` |
-| 4-1 The best price after fees | merge several books | `Router`: `List<Slice> route(Side, int shares, int limit, List<VenueBook>)` |
-| 4-2 Unreliable exchanges | trust, from each exchange's last 5 results | `Router`: adds `void result(Slice asked, int filled)` |
-| 4-3 Outages | shares on their way, and finding a place for the rest | `Router`: adds `void down(String)`, `void up(String)`, `List<Slice> reroute(List<VenueBook>)` |
+| 3-2 The last minute, 3-3 Keeping up | add up the last minute, then a sliding window | `Tape`: `void trade(long millis, int price, int shares)`, `long volume(long now)`, `double averagePrice(long now)` |
+| 4-1 The best price after fees, 4-2 Eighty thousand prices | sort all prices, then merge sorted books | `Router`: `List<Slice> route(Side, int shares, int limit, List<VenueBook>)` |
+| 4-3 Unreliable exchanges | trust, from each exchange's last 5 results | `Router`: adds `void result(Slice asked, int filled)` |
+| 4-4 Outages | shares on their way, and finding a place for the rest | `Router`: adds `void down(String)`, `void up(String)`, `List<Slice> reroute(List<VenueBook>)` |
 | 5-1 Even pieces | interfaces, constructors, overloading, catching up after short fills | `Steady implements Strategy`: needs `Steady()` |
 | 5-2 Following volume | trade with the crowd, on usual days and news days | `Follow implements Strategy` |
 | 5-3 Beat the desk | the player's own design | `Best implements Strategy`: `Best(int[] typical)` |
-| 6-1 Risk limits | limits, a sliding window of recent orders, the red button | `RiskGate`: constructor, `lastPrice`, `check`, `stop`, `stopped` as before |
-| 6-2 Crash recovery | write it down, then rebuild from it | `Journal` and `Recovery` as before |
+| 6-1 Risk limits, 6-2 A gate that keeps up | limits, the red button, then a sliding window of recent orders | `RiskGate`: constructor, `lastPrice`, `check`, `stop`, `stopped` as before |
+| 6-3 Crash recovery | write it down, then rebuild from it | `Journal` and `Recovery` as before |
 | 7-1 A queue between threads | | `Pipeline` |
 | 7-2 Shared data | | `Positions` |
 | 7-3 One worker per stock | | `Workers` |

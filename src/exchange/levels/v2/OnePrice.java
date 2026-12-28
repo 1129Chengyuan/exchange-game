@@ -167,6 +167,8 @@ public final class OnePrice extends Level {
         return s.toString();
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return PricerTests.all(); }
+
     @Override public void play(Day day) {
         Random r = day.random;
         List<Contract> all = new ArrayList<>();

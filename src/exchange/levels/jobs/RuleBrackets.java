@@ -89,6 +89,8 @@ final class RuleBrackets extends Job {
 
     interface Calls { int firstMistake(String rule); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.ruleChecker(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every mistake is found where it is");

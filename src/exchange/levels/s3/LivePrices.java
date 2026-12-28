@@ -273,6 +273,8 @@ public final class LivePrices extends Level {
         }
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return ViewTests.all(); }
+
     @Override public void play(Day day) {
         Session s = new Session(day);
         day.event("The market is about to open. The book is empty");

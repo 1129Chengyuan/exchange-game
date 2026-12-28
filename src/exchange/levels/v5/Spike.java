@@ -105,5 +105,7 @@ public final class Spike extends Level {
             row("for c in [c for c in d if c.expiry <= day]:", "d.keySet().removeIf(c -> c.expiry() <= day);"));
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return DeskTests.second(); }
+
     @Override public void play(Day day) { DeskDay.play(day, true, false); }
 }

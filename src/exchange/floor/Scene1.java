@@ -29,7 +29,7 @@ public final class Scene1 extends Scene {
     @Override public String title() { return "The cancel storm"; }
     @Override public String about() { return "Traders send their orders to your exchange. When bad news hits, they all cancel at once. Anyone who waits too long for an answer trades somewhere else."; }
     @Override public String file() { return "Exchange"; }
-    @Override public List<String> levels() { return List.of("1-2", "1-3"); }
+    @Override public List<String> levels() { return List.of("1-2", "1-3", "1-4"); }
     @Override public String struggle() { return "lists-2"; }
     @Override public int struggleDay() { return 3; }
     @Override public List<String> days() {

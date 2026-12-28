@@ -103,6 +103,8 @@ final class MiddlePrice extends Job {
 
     private static String cents(double c) { return c == Math.rint(c) ? String.format("%.0f", c) : String.valueOf(c); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.medianPrice(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("The median is right after every price");

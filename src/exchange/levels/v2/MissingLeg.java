@@ -111,6 +111,8 @@ public final class MissingLeg extends Level {
         return s.toString();
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return WorkerTests.repairing(); }
+
     @Override public void play(Day day) {
         Random r = day.random;
         Day.Goal send = day.goal("Sends the right orders"), count = day.goal("Keeps count of legs and cash"), loose = day.goal("Knows when it's finished");

@@ -11,9 +11,8 @@ public final class LastMinute extends Level {
     @Override public String id() { return "3-2"; }
     @Override public String title() { return "The last minute"; }
     @Override public String problem() { return "Is 24.86 a good price? You can't say without knowing what others just paid."; }
-    @Override public List<String> skills() { return List.of("sliding window", "running totals", "long overflow", "records"); }
+    @Override public List<String> skills() { return List.of("records", "lists", "long overflow", "double vs int"); }
     @Override public List<String> files() { return List.of("Tape"); }
-    @Override public int limitSeconds() { return 14; }
 
     /** One call in the worked example. It's shown with the right answer, and the trading day opens with the same ones. */
     private record Step(Print trade, String method, long now, String note) {
@@ -64,11 +63,6 @@ public final class LastMinute extends Level {
             ## double averagePrice(long now)
             Returns the average price per share, in cents, over the trades that count: price times shares, added up, divided by all the shares. Keep the fraction. Return `0` if there are no trades that count.
 
-            ## How fast
-            With 64,000 trades in the last minute, one call each to `trade`, `volume`, and `averagePrice` must take less than 3 µs together, on average. A µs is a millionth of a second. Going through all of those trades to answer a question takes far longer than that.
-
-            First comes a normal day, where every answer must be right. Then the game measures the speed with 1,000 trades a minute, and doubles that up to 64,000. The graph shows the time. A fast tape stays nearly flat.
-
             ## Example
             These calls happen one after another on the same tape. The trading day opens with the same ones.
 
@@ -83,21 +77,19 @@ public final class LastMinute extends Level {
 
     @Override public List<String> hints() {
         return List.of(
-            "What makes the simple way slow is adding everything up again for each question. Keep the totals instead: when a trade arrives, add it, and when it gets too old, subtract it. How do you find the ones that got too old without looking at all of them?",
-            "Trades get too old in the same order they arrived. So it's a queue: new ones go in at the back, and only the front can be too old. In Java: `private final Deque<Print> recent = new ArrayDeque<>();`, with `addLast` and `pollFirst`. A small `private record Print(long millis, int price, int shares) {}` holds one trade.",
-            "Keep two totals, one of shares and one of price times shares. Write `private void dropOld(long now)`, which takes old trades off the front and subtracts them, and call it at the start of both questions.",
-            "An `int` stops at about 2.1 billion and then silently wraps to negative. Make both totals `long`, and multiply as `(long) price * shares`, because `price * shares` is worked out as an int first.",
-            "`dropOld` is `while (!recent.isEmpty() && now - recent.peekFirst().millis() >= 60_000) { Print old = recent.pollFirst(); ... }`. For the average, check for 0 shares first, then `(double) money / shares` keeps the fraction.");
+            "Keep every trade in a list, and go through the list for each question. That's enough here. Speed comes in the next level.",
+            "One trade is three numbers that belong together: `private record Print(long millis, int price, int shares) {}`.",
+            "A trade counts if `now - p.millis() < 60_000`. Both questions need the same test.",
+            "An `int` stops at about 2.1 billion and then silently wraps to negative. Make your totals `long`, and multiply as `(long) p.price() * p.shares()`, because `p.price() * p.shares()` is worked out as an int first.",
+            "For the average, check for 0 shares first. `(double) money / shares` keeps the fraction.");
     }
 
     @Override public List<String[]> phrasebook() {
         return List.of(
-            row("deque()", "new ArrayDeque<>()"),
-            row("q.append(x)", "q.addLast(x);"),
-            row("q.popleft()", "q.pollFirst()  // null when empty"),
-            row("q[0]", "q.peekFirst()  // null when empty"),
+            row("Print = namedtuple(...)", "private record Print(long millis, int price, int shares) {}"),
+            row("trades.append(Print(t, p, n))", "trades.add(new Print(t, p, n));"),
             row("a / b", "(double) a / b"),
-            row("Print = namedtuple(...)", "private record Print(long millis, int price, int shares) {}"));
+            row("sum(p.shares for p in trades)", "long total = 0;\nfor (Print p : trades) total += p.shares();"));
     }
 
     @Override public Map<String, String> starter() {
@@ -134,9 +126,10 @@ public final class LastMinute extends Level {
 
     private static String clock(long millis) { return String.format("%d:%02d.%03d", millis / 60_000, millis / 1000 % 60, millis % 1000); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return TapeTests.all(); }
+
     @Override public void play(Day day) {
         listen(day);
-        if (day.seed == 1 && day.ok()) rush(day);
     }
 
     static void listen(Day day) {

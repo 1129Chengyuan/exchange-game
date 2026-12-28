@@ -90,6 +90,8 @@ final class BusiestStretch extends Job {
 
     interface Calls { long busiest(long[] times, int[] shares, long window); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.busiestWindow(); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Finds the busiest stretch");

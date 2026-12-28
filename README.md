@@ -14,7 +14,9 @@ Each level is one real problem, such as "Orders arrive, and nobody trades." The 
 The editor checks your code with the real Java compiler as you type. It completes names, shows documentation, renames, finds usages, and can step through your code line by line.
 
 ### 2. Watch the market run it
-Press Compile and a trading day plays, using your class. You see every order in the log, what's inside your fields at that moment, anything you print, and a graph of the prices. You can pause, go back, and step into any order.
+Press Compile and test to check each method on its own with small test cases, and see what each call returned and should have returned.
+
+Press Run and a trading day plays, using your class. You see every order in the log, what's inside your fields at that moment, anything you print, and a graph of the prices. You can pause, go back, and step into any order.
 
 The game shows facts about what your code did. It doesn't guess what your bug is.
 
@@ -45,8 +47,8 @@ Passing a level never depends on how a day goes.
 | 7. Workers | Handles many stocks at once | threads, locks, queues |
 | 8. The whole firm | Joins everything, then survives a bad day | design |
 
-That's 21 levels. There's also:
-- **The volatility desk**, a separate expansion with 15 levels about trading options. The game does the math, and you build the system.
+That's 25 levels. There's also:
+- **The volatility desk**, a separate expansion with 16 levels about trading options. The game does the math, and you build the system.
 - **Client jobs**, 12 optional problems that practice one data structure each.
 - **A daily market**, with a new day for your finished system to survive.
 

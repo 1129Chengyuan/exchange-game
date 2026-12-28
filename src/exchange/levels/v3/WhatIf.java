@@ -189,6 +189,8 @@ public final class WhatIf extends Level {
             + "\ncheck(10 packages of [SELL 1 P100, BUY 2 P90])\n=> " + (p.check(spread).allowed() ? "allowed" : "refused") + "\nThe worst result would be " + p.after(spread) + ".\n```";
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return ScenarioGateTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal result = day.goal("The right result for every scenario"), gate = day.goal("Allows and refuses the right trades"), few = day.goal("Few calls to the model");
         Counting m = new Counting(1);

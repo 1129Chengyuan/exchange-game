@@ -172,29 +172,29 @@ public class IdeTest {
     }
 
     static void trace() throws Exception {
-        for (String id : List.of("1-1", "1-3")) for (int event : List.of(0, 4)) {
+        for (String id : List.of("1-1", "1-4")) for (int event : List.of(0, 4)) {
             long t = System.nanoTime();
             String r = ide.trace(Levels.find(id), List.of(ROOT.resolve("levels/solutions/" + id + "/Exchange.java")), java.util.Set.of(), 1, event);
             System.out.printf("trace %s event %d: %d ms, %d steps%n", id, event, (System.nanoTime() - t) / 1_000_000, r.split("\"line\":").length - 1);
             want("trace " + id, r, "\"method\":\"submit\"", "\"name\":\"order\"", "\"name\":\"buyers\"", "\"file\":\"Exchange.java\"", "\"truncated\":false", "\"returned\":");
         }
         Path dir = Files.createTempDirectory("ide-test"), f = dir.resolve("Exchange.java");
-        String s = Files.readString(ROOT.resolve("levels/solutions/1-3/Exchange.java"));
+        String s = Files.readString(ROOT.resolve("levels/solutions/1-4/Exchange.java"));
         Files.writeString(f, s.replace("sellers = new TreeMap<>()", "sellers = new TreeMap<>((a, b) -> {\n            int c = Integer.compare(a, b);\n            return c;\n        })"));
         String all = "";
-        for (int e = 0; e < 12 && !all.contains("\"name\":\"c\""); e++) all = ide.trace(Levels.find("1-3"), List.of(f), java.util.Set.of(), 1, e);
+        for (int e = 0; e < 12 && !all.contains("\"name\":\"c\""); e++) all = ide.trace(Levels.find("1-4"), List.of(f), java.util.Set.of(), 1, e);
         want("trace into a comparator", all, "(lambda)", "\"name\":\"c\"");
         Files.writeString(f, s.replace("int left = order.shares();", "int left = order.shares(); Order none = null; left += none.price();"));
-        want("trace a crash", ide.trace(Levels.find("1-3"), List.of(f), java.util.Set.of(), 1, 0), "\"threw\":\"NullPointerException", "Your code threw");
+        want("trace a crash", ide.trace(Levels.find("1-4"), List.of(f), java.util.Set.of(), 1, 0), "\"threw\":\"NullPointerException", "Your code threw");
         Files.writeString(f, s.replace("int left = order.shares();", "int left = order.shares(); while (left > 0) {\n left = left + 1 - 1;\n }"));
-        want("trace a loop", ide.trace(Levels.find("1-3"), List.of(f), java.util.Set.of(), 1, 0), "\"truncated\":true", "first 400");
+        want("trace a loop", ide.trace(Levels.find("1-4"), List.of(f), java.util.Set.of(), 1, 0), "\"truncated\":true", "first 400");
         Files.writeString(f, "class {");
-        want("trace broken code", ide.trace(Levels.find("1-3"), List.of(f), java.util.Set.of(), 1, 0), "\"steps\":[]", "doesn't compile");
+        want("trace broken code", ide.trace(Levels.find("1-4"), List.of(f), java.util.Set.of(), 1, 0), "\"steps\":[]", "doesn't compile");
         exchange.core.Runner.deleteTree(dir);
     }
 
     static void speed() throws Exception {
-        String s = Files.readString(ROOT.resolve("levels/solutions/1-3/Exchange.java")).replace("||", "&&"); // | is the cursor here
+        String s = Files.readString(ROOT.resolve("levels/solutions/1-4/Exchange.java")).replace("||", "&&"); // | is the cursor here
         int at = s.indexOf("order.shares();") + 6;
         for (String a : List.of("check", "complete", "signature", "hover", "define", "usages", "rename", "format", "outline")) {
             long[] t = new long[25];

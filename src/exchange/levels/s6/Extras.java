@@ -13,7 +13,7 @@ import java.util.Set;
 
 public final class Extras {
     public static final List<Extra> ALL = List.of(
-        new Extra(new RiskLimits(),
+        new Extra(new FastGate(),
             new Goal("light", "No boxed numbers", Extras::letThrough, 0, "byte for each order let through", "bytes for each order let through",
                 "An order that's let through must create 0 bytes of new objects. A `Deque<Long>` can't hold a plain `long`, so Java wraps nearly every time you add in a new `Long` object of 24 bytes. A `long[]` holds the numbers themselves.",
                 List.of("Creating objects", "Arrays", "Numbers"),
@@ -47,7 +47,7 @@ public final class Extras {
         return Count.bytes(100, 200, i -> { Object verdict = (Object) check.invokeExact(gate, (Object) orders[i], 500, 34_200_000L + i * 100L); });
     }
 
-    // ---------------------------------------------------------------- 6-2
+    // ---------------------------------------------------------------- 6-3
 
     /** Type checks and casts that give the whole object: `case Fill f`, `x instanceof Fill f`, `x instanceof Fill`, and `(Fill) x`. */
     private static long wholeRecords(List<CompilationUnitTree> code) {

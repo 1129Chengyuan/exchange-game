@@ -20,8 +20,6 @@ public class OptionBook {
     private final Map<Contract, Holding> holdings = new HashMap<>();
     private long cash;
     private double realized;
-    private final Map<String, Integer> shares = new HashMap<>();
-    private final Map<String, Integer> sharePrices = new HashMap<>();
 
     /** We bought or sold this many contracts. price is for one share, and a contract covers 100. */
     public void trade(Contract contract, Side side, int price, int contracts) {
@@ -78,7 +76,6 @@ public class OptionBook {
     public long profit() {
         long total = cash;
         for (Holding h : holdings.values()) total += (long) h.position * h.mark * SHARES;
-        for (String stock : shares.keySet()) total += (long) shares(stock) * sharePrices.get(stock);
         return total;
     }
 
@@ -90,42 +87,6 @@ public class OptionBook {
         }
         out.sort(ORDER);
         return out;
-    }
-
-    /** The newest price of one share of this stock, in cents. */
-    public void sharePrice(String stock, int price) {
-        sharePrices.put(stock, price);
-    }
-
-    /** Shares we own from settled options. Below 0 if we gave shares we didn't have. */
-    public int shares(String stock) {
-        return shares.getOrDefault(stock, 0);
-    }
-
-    /**
-     * The market closed on this day at this share price. Settles what we hold in this stock with an
-     * expiry on or before the day. Returns the share trades it caused, in the order of held().
-     */
-    public List<Delivery> expire(String stock, int day, int close) {
-        sharePrice(stock, close);
-        List<Delivery> out = new ArrayList<>();
-        for (Contract c : held()) {
-            if (!c.stock().equals(stock) || c.expiry() > day) continue;
-            int position = position(c);
-            int worth = Math.max(0, c.right() == Right.CALL ? close - c.strike() : c.strike() - close);
-            move(c, -position, worth);
-            if (worth > 0) out.add(deliver(c, position));
-        }
-        return out;
-    }
-
-    /** Trades the shares at the strike. A long call and a short put both end in buying. */
-    private Delivery deliver(Contract c, int position) {
-        boolean buy = (c.right() == Right.CALL) == (position > 0);
-        int count = Math.abs(position) * SHARES;
-        shares.merge(c.stock(), buy ? count : -count, Integer::sum);
-        cash += (buy ? -1L : 1L) * count * c.strike();
-        return new Delivery(c.stock(), buy ? Side.BUY : Side.SELL, c.strike(), count);
     }
 
     private Holding holding(Contract contract) {

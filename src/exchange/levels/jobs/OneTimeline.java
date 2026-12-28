@@ -117,6 +117,8 @@ final class OneTimeline extends Job {
         @Override public String toString() { return read + " read of " + ticks.size(); }
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.feedMerger(); }
+
     @Override public void play(Day day) {
         Day.Goal right = day.goal("Every tick comes in order");
         Day.Goal ahead = day.goal("Never reads further ahead than it needs");

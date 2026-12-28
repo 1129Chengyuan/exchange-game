@@ -108,6 +108,8 @@ public final class FollowVolume extends Level {
 
     private static PriceWorld news(long seed) { return new PriceWorld(seed, 270, 120, 60_000).burst(30, 20, 8).thin(0.1); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return FollowTests.all(); }
+
     @Override public void play(Day day) {
         // News before the close, a quiet morning, one whole day, and a very busy hour with few sellers.
         PriceWorld w = day.seed == 1 ? news(41) : day.seed == 2 ? new PriceWorld(32, 0, 90, 45_678).busy(0.5).thin(0.2)

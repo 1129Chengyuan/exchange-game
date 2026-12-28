@@ -31,7 +31,7 @@ public final class Extras {
                 List.of("Both sides of a snapshot load the same way, so one method can do it for either. Inside, `levels.forEach(...)` takes a lambda that puts one level into the map.",
                     "A map has no `stream()`, but its `entrySet()` does. A `TreeMap` hands out its entries in its own order, so the best price comes first.",
                     "`limit(levels)` stops after that many, and it's fine if there are fewer. Then `map` turns each entry into a `PriceLevel`, and `toList()` ends the chain."))),
-        new Extra(new LastMinute(),
+        new Extra(new FastTape(),
             new Goal("light", "Leave no garbage", Extras::busyTape, 0, "byte for each trade", "bytes for each trade",
                 "On a busy tape, one `trade` and both questions must create 0 bytes of new objects. Java has to clean up every object, and arrays of plain numbers can hold the same facts and be used again.",
                 List.of("Arrays", "Creating objects", "ArrayDeque"),

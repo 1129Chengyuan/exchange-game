@@ -86,6 +86,8 @@ final class TradingHalts extends Job {
 
     interface Calls { int[][] merge(int[][] halts); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return JobTests.halts(halts -> right(halts, 24 * 60)); }
+
     @Override public void play(Day day) {
         Calls you = start(day, Calls.class);
         Day.Goal right = day.goal("Every halt is right");

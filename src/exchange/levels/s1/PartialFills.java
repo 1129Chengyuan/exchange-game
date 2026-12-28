@@ -120,6 +120,8 @@ public final class PartialFills extends Level {
     }
 
 
+    @Override public List<exchange.core.Cases.Case> cases() { return MethodTests.second(); }
+
     @Override public void play(Day day) {
         new Market.Session(day, 2).play(EXAMPLE, 90);
     }

@@ -15,7 +15,7 @@ import java.util.Map;
 import static exchange.levels.s4.Answers.*;
 
 public final class Unreliable extends Level {
-    @Override public String id() { return "4-2"; }
+    @Override public String id() { return "4-3"; }
     @Override public String title() { return "Unreliable exchanges"; }
     @Override public String problem() { return "Harbor shows 200 shares, and 80 of them are really there."; }
     @Override public List<String> skills() { return List.of("state between calls", "maps", "queues", "long arithmetic"); }
@@ -98,6 +98,8 @@ public final class Unreliable extends Level {
                 }
                 """)));
     }
+
+    @Override public List<exchange.core.Cases.Case> cases() { return RouterTests.results(); }
 
     @Override public void play(Day day) {
         Session s = new Session(day, false);

@@ -39,10 +39,9 @@ public final class OptionChain extends Level {
     @Override public String id() { return "v1-1"; }
     @Override public String title() { return "The option chain"; }
     @Override public String problem() { return "One stock has thousands of options, their prices change all day, and the traders can't find the one they need."; }
-    @Override public List<String> skills() { return List.of("nested maps", "TreeMap", "records as keys", "floor and ceiling"); }
+    @Override public List<String> skills() { return List.of("HashMap", "records as keys", "sorting", "sets"); }
     @Override public List<String> files() { return List.of("Chain"); }
     @Override public String folder() { return "volatility"; }
-    @Override public int limitSeconds() { return 10; }
 
     @Override public String brief() {
         return """
@@ -78,9 +77,6 @@ public final class OptionChain extends Level {
 
             %s
 
-            ## How fast
-            With 40,000 listed contracts, one call of `around` must take less than 15 µs on average. A µs is a millionth of a second.
-
             ## You can rely on
             - Every quote is about the same stock.
             - `count` is at least 1, and days never go backwards.
@@ -90,22 +86,20 @@ public final class OptionChain extends Level {
 
     @Override public List<String> hints() {
         return List.of(
-            "Which question is hard with one big `Map<Contract, OptionQuote>`? `quote` is easy, but `around` would have to look at every contract. Think about how you'd file 40,000 papers so that you could walk straight to one expiry, and then to one strike.",
-            "Traders always name the expiry first, then ask about strikes in order. So keep the expiries sorted, and inside each one, keep the strikes sorted. A map can have another map as its value.",
-            "Calls and puts need separate answers in `around`, so give them separate maps: `TreeMap<Integer, TreeMap<Integer, OptionQuote>> calls` and the same for `puts`. The outer key is the expiry and the inner key is the strike.",
-            "In `on`, use `computeIfAbsent(expiry, e -> new TreeMap<>()).put(strike, quote)`. For `nearestStrike`, `floorKey(price)` gives the closest strike at or below and `ceilingKey(price)` the closest at or above. Each is `null` if there is none. Do that in both maps and keep the best.",
-            "In `around`, `strikes.headMap(price, true).descendingMap().values()` walks down from `price`, and `strikes.tailMap(price, false).values()` walks up. Stop each after `count`. The first walk comes out backwards, so add each quote with `addFirst`.",
-            "`today` is one line for each map: `calls.headMap(day).clear()`. A `headMap` is a view, so clearing it removes those entries from the real map. For `expiries`, put both key sets in a `TreeSet`.");
+            "A `Contract` is a record, so it works as the key of a map: `Map<Contract, OptionQuote>`. That answers `quote` right away. The other methods can go through all the contracts. Speed comes in the next level.",
+            "`expiries` is a set without repeats, in order: put every `expiry()` in a `TreeSet`, and return `new ArrayList<>(set)`.",
+            "For `nearestStrike`, keep the best strike so far. The gap is `Math.abs(strike - price)`. On an equal gap, the lower strike wins.",
+            "For `around`, collect the quotes with the right expiry and right, and sort them by strike. Find the position of the first strike above `price`. The answer is `count` quotes before that position and `count` from it on, as far as there are any.",
+            "`today` is one line: `quotes.keySet().removeIf(c -> c.expiry() < day)`. Removing a key removes its quote too.");
     }
 
     @Override public List<String[]> phrasebook() {
         return List.of(
-            row("d = defaultdict(SortedDict)\nd[a][b] = x", "Map<Integer, TreeMap<Integer, X>> d = new TreeMap<>();\nd.computeIfAbsent(a, k -> new TreeMap<>()).put(b, x);"),
-            row("d.get(a, {})", "d.getOrDefault(a, new TreeMap<>())"),
-            row("keys[bisect_right(keys, x) - 1]", "map.floorKey(x)  // null if none"),
-            row("keys[bisect_left(keys, x)]", "map.ceilingKey(x)  // null if none"),
-            row("sorted(set(a) | set(b))", "Set<Integer> s = new TreeSet<>(a);\ns.addAll(b);\nnew ArrayList<>(s)"),
-            row("q.appendleft(x)", "list.addFirst(x)"));
+            row("d.get(k)", "map.get(k)  // null if it isn't there"),
+            row("sorted(set(a))", "new ArrayList<>(new TreeSet<>(a))"),
+            row("a.sort(key=lambda q: q.contract.strike)", "a.sort(Comparator.comparingInt(q -> q.contract().strike()));"),
+            row("a[max(0, i - n):i + n]", "a.subList(Math.max(0, i - n), Math.min(a.size(), i + n))"),
+            row("for k in [k for k in d if old(k)]: del d[k]", "map.keySet().removeIf(k -> old(k));"));
     }
 
     @Override public Map<String, String> starter() {
@@ -175,7 +169,11 @@ public final class OptionChain extends Level {
         return s.toString().replace("Two contracts expire on day 30 or 9 more than once,\nbut each day is listed once.", "Four contracts share day 9, but it's listed once.");
     }
 
-    @Override public void play(Day day) {
+    @Override public List<exchange.core.Cases.Case> cases() { return ChainTests.all(); }
+
+    @Override public void play(Day day) { market(day); }
+
+    static void market(Day day) {
         View you = day.call(View.class, day.create("Chain")), real = new Plain();
         Day.Goal quotes = day.goal("The newest price of every contract"), find = day.goal("Finds expiries and strikes"), list = day.goal("Lists the strikes around a price"), old = day.goal("Drops expired contracts");
         Random r = day.random;
@@ -207,7 +205,6 @@ public final class OptionChain extends Level {
             if (round % 4 == 3) { model.day += r.nextInt(2, 8); newDay(day, you, real, old, model.day); ask(day, you, real, quotes, known.get(0)); }
         }
         ask(day, you, real, quotes, new Contract("ACME", 400, 10000, Right.CALL));
-        if (day.seed == 1 && day.ok()) speed(day);
     }
 
     private static void quote(Day day, View you, View real, OptionQuote q) {
@@ -265,7 +262,7 @@ public final class OptionChain extends Level {
         old.expect(x2.equals(x), "After today(" + d + "), expiries() should be " + x2 + ", not " + x);
     }
 
-    private static void speed(Day day) {
+    static void speed(Day day) {
         Day.Goal fast = day.goal("around takes less than 15 µs");
         day.event("A big chain: 50 expiries with 400 strikes each");
         View you = day.call(View.class, day.create("Chain"));

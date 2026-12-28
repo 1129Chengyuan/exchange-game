@@ -9,7 +9,7 @@ import exchange.core.Level;
 import java.util.*;
 
 public final class WhatWeOwn extends Level {
-    @Override public String id() { return "v1-2"; }
+    @Override public String id() { return "v1-3"; }
     @Override public String title() { return "What we own"; }
     @Override public String problem() { return "The fund sells options it doesn't have, buys them back, and nobody can say whether that made money."; }
     @Override public List<String> skills() { return List.of("class design", "small private classes", "long and double", "Comparator"); }
@@ -152,6 +152,8 @@ public final class WhatWeOwn extends Level {
         p.mark(C9, 210);
         return s.append("mark(C9, 210)\n\nprofit()\n=> ").append(p.profit()).append("\nCash, minus 3 × 210 × 100 to buy the short ones back.\n```").toString();
     }
+
+    @Override public List<exchange.core.Cases.Case> cases() { return BookTests.trading(); }
 
     @Override public void play(Day day) {
         Trading you = day.call(Trading.class, day.create("OptionBook"));

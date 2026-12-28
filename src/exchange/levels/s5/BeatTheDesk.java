@@ -101,6 +101,8 @@ public final class BeatTheDesk extends Level {
 
     private static PriceWorld closing(long seed) { return new PriceWorld(seed, 300, 90, 60_000).wobble(8).walk(0.8).thin(0.1).push(40); }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return BestTests.all(); }
+
     @Override public void play(Day day) {
         PriceWorld w = day.seed == 1 ? closing(61) : day.seed == 2 ? closing(62).crash(35, 5, 150) : closing(63).thin(0.6);
         int[] typical = w.typical();

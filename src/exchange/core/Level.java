@@ -30,6 +30,9 @@ public abstract class Level {
 
     public record Add(String methodName, String code) {}
 
+    /** Small tests for each method, in the order the player should write them. Empty if the level has none yet. */
+    public List<Cases.Case> cases() { return List.of(); }
+
     /** Each seed is a different market day. All must pass; the player watches the first one that fails. */
     public long[] seeds() { return new long[] {1, 2, 3}; }
     /** The run is stopped when no new event has started for this long, or after three times this in total. */

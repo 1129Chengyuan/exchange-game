@@ -182,6 +182,8 @@ public final class OneNumber extends Level {
         public double volatility(Contract c, int s, int x) { return p.volatility(c, s, x); }
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return ExposureTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal right = day.goal("The right totals"), few = day.goal("Few calls to the model");
         Counting m = new Counting(1);

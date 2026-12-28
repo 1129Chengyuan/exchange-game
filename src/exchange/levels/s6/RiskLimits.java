@@ -9,7 +9,7 @@ public final class RiskLimits extends Level {
     @Override public String id() { return "6-1"; }
     @Override public String title() { return "Risk limits"; }
     @Override public String problem() { return "Someone types 20,000 instead of 2,000. Then a bug sends order after order, and nobody can stop it."; }
-    @Override public List<String> skills() { return List.of("constructors", "final fields", "Integer and null", "sliding windows", "volatile"); }
+    @Override public List<String> skills() { return List.of("constructors", "final fields", "Integer and null", "counting in a list", "volatile"); }
     @Override public List<String> files() { return List.of("RiskGate"); }
 
     @Override public String brief() {
@@ -52,9 +52,6 @@ public final class RiskLimits extends Level {
 
             %s
 
-            ## How fast
-            The gate runs all day, so old orders mustn't slow it down. After it has let 64,000 orders through, one `check` must take less than 4 µs on average. A µs is a millionth of a second.
-
             ## You can rely on
             - `millis` never goes backwards, but several orders can have the same time.
             - Prices and limits are above 0.
@@ -68,8 +65,7 @@ public final class RiskLimits extends Level {
             "Store each limit in a `private final int` field, and write one `if (...) return Verdict.no(...);` for each rule, with `return Verdict.OK;` at the end. No else needed. Do rules 1 to 6 first and leave the rate limit for last.",
             "For rule 4, work out `int after` first. Then compare `Math.abs(after)` with `maxPosition`, and with `Math.abs(position)` for the exception.",
             "Keep the prices in a `Map<String, Integer>`. `map.get` returns an `Integer`, which is null for an unknown stock. Whole-number division drops the fraction, so for rule 6 multiply instead: `Math.abs(order.price() - last) * 100L > (long) last * maxPercent`.",
-            "For rule 7, you need the times of the orders you let through. Keeping them all makes each check slower as the day goes on. A time that's 1000 ms old never matters again, so throw it away. They arrive oldest first, so the ones to drop are always at the same end.",
-            "Use an `ArrayDeque<Long>`: `while (!sent.isEmpty() && sent.peekFirst() <= millis - 1000) sent.pollFirst();`. Then `sent.size()` is the number of orders in the window. Add `millis` as the very last step before `return Verdict.OK`, so a refused order never gets in.",
+            "For rule 7, keep the times of the orders you let through in a `List<Long>`, and count those with `millis - t < 1000`. Add `millis` as the very last step before `return Verdict.OK`, so a refused order never gets in.",
             "Declare the button's field `private volatile boolean stopped;`. `volatile` makes sure that a change on one thread is seen by the others right away.");
     }
 
@@ -79,10 +75,7 @@ public final class RiskLimits extends Level {
             row("last = prices.get(stock)\nif last is None:", "Integer last = prices.get(stock);\nif (last == null) { ... }"),
             row("abs(x)", "Math.abs(x)"),
             row("f\"over {n} shares\"", "\"over \" + n + \" shares\""),
-            row("d = deque()", "Deque<Long> d = new ArrayDeque<>();"),
-            row("d.append(x)", "d.addLast(x);"),
-            row("d.popleft()", "d.pollFirst()  // null when empty"),
-            row("d[0]", "d.peekFirst()  // null when empty"));
+            row("sum(1 for t in sent if now - t < 1000)", "int n = 0;\nfor (long t : sent) if (now - t < 1000) n++;"));
     }
 
     @Override public Map<String, String> starter() {
@@ -128,5 +121,7 @@ public final class RiskLimits extends Level {
     }
 
     @Override public int limitSeconds() { return 10; }
-    @Override public void play(Day day) { GateDay.play(day); }
+    @Override public List<exchange.core.Cases.Case> cases() { return GateTests.all(); }
+
+    @Override public void play(Day day) { GateDay.play(day, false); }
 }

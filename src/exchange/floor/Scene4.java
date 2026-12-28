@@ -45,7 +45,7 @@ public final class Scene4 extends Scene {
     @Override public String title() { return "The outage"; }
     @Override public String about() { return "Clients send you orders, and your router splits each one between four exchanges. Every share should get the best price there is, and none should get stuck at an exchange that isn't answering."; }
     @Override public String file() { return "Router"; }
-    @Override public List<String> levels() { return List.of("4-1", "4-2", "4-3"); }
+    @Override public List<String> levels() { return List.of("4-1", "4-2", "4-3", "4-4"); }
     @Override public String struggle() { return "first-router-2"; }
     @Override public int struggleDay() { return 5; }
     @Override public List<String> days() {

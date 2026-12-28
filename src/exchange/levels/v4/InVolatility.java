@@ -188,6 +188,8 @@ public final class InVolatility extends Level {
         return s.toString().stripTrailing() + "\n```";
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return VolatilityOrderTests.all(); }
+
     @Override public void play(Day day) {
         Day.Goal price = day.goal("Prices that respect the limit"), act = day.goal("The right action every time"), count = day.goal("Keeps count");
         Random r = day.random;

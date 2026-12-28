@@ -16,9 +16,8 @@ public final class BestPrice extends Level {
     @Override public String id() { return "4-1"; }
     @Override public String title() { return "The best price after fees"; }
     @Override public String problem() { return "You buy at one exchange while another sells the same stock for less."; }
-    @Override public List<String> skills() { return List.of("choosing data structures", "Comparator", "nested classes", "integer units"); }
+    @Override public List<String> skills() { return List.of("records", "Comparator", "sorting", "integer units"); }
     @Override public List<String> files() { return List.of("Router"); }
-    @Override public int limitSeconds() { return 14; }
 
     private record Call(Side side, int shares, int limit, String note) {}
 
@@ -79,9 +78,6 @@ public final class BestPrice extends Level {
 
             %s
 
-            ## How fast
-            At the end come 20 exchanges with 4,000 prices each, and orders that need only about ten of those prices. One call must take less than 100 µs on average. A µs is a millionth of a second. Looking at all 80,000 prices takes far longer than that.
-
             ## You can rely on
             - `shares` is at least 1, and every listed price has at least 1 share.
             - `books` can be empty, and so can one side of a book.
@@ -91,22 +87,20 @@ public final class BestPrice extends Level {
 
     @Override public List<String> hints() {
         return List.of(
-            "Each book is already sorted, and the fee moves all of its prices by the same amount. So only the first unused price of each exchange can be the best one. You never need to look deeper than that.",
-            "This is a merge of sorted lists, like `heapq.merge`. Keep one entry per exchange in a `PriorityQueue`: where you are in its book. Take the best entry out, use its price, move it to the next price, and put it back unless its book has ended.",
-            "Write a small class inside `Router` for an entry: `private static class Cursor`, with the exchange's name, its fee, its place in `books`, its list of prices, and the index you've reached.",
-            "Give the entry a method `int cost()` that returns `price * 10 + fee` when buying and `-(price * 10 - fee)` when selling. Now lower is always better, and one comparator does both: `Comparator.comparingInt(Cursor::cost).thenComparingInt(c -> c.place)`.",
-            "If the entry you took out is past the limit, don't stop. Leave that exchange out for good, since its later prices are even worse, and carry on with the others. A worse real price can still have a listed price within the limit.",
-            "Never change an entry while it's in the queue, because the queue won't notice. Use `poll()`, change it, then `offer()`. To join slices, compare with `slices.getLast()`, and replace it with a bigger one using `slices.set(slices.size() - 1, ...)`.");
+            "Put every price of every exchange that's within the limit in one list, sort it by real price, and take shares from the front until you have enough. Speed comes in the next level.",
+            "One entry of that list needs the exchange's name, the listed price, the shares, and the real price: `private record Offer(String venue, int price, int shares, int cost) {}`.",
+            "Make `cost` be `price * 10 + fee` when buying and `-(price * 10 - fee)` when selling. Now lower is always better, for both sides.",
+            "`offers.sort(Comparator.comparingInt(Offer::cost))` keeps equal ones in the order you added them. If you add the exchanges in the order of `books`, ties are already right.",
+            "To join two slices, compare with `slices.getLast()`, and replace it with a bigger one: `slices.set(slices.size() - 1, ...)`. Compare the names with `equals`.");
     }
 
     @Override public List<String[]> phrasebook() {
         return List.of(
-            row("heapq.heappush(h, (cost, i, c))", "queue.offer(cursor);  // with a comparator"),
-            row("heapq.heappop(h)", "queue.poll()  // null when empty"),
-            row("for i, b in enumerate(books):", "for (int i = 0; i < books.size(); i++) { VenueBook b = books.get(i); ... }"),
+            row("offers.sort(key=lambda o: o.cost)", "offers.sort(Comparator.comparingInt(Offer::cost));"),
             row("slices[-1]", "slices.getLast()  // throws when empty"),
+            row("slices[-1] = x", "slices.set(slices.size() - 1, x);"),
             row("a == b", "a.equals(b)  // for strings"),
-            row("key=lambda c: (c.cost(), c.place)", "Comparator.comparingInt(Cursor::cost).thenComparingInt(c -> c.place)"));
+            row("book.asks if buying else book.bids", "buying ? book.asks() : book.bids()"));
     }
 
     @Override public Map<String, String> starter() {
@@ -131,7 +125,11 @@ public final class BestPrice extends Level {
 
     private static final int[] FEES = {10, 3, 0, -4};
 
-    @Override public void play(Day day) {
+    @Override public List<exchange.core.Cases.Case> cases() { return RouterTests.prices(); }
+
+    @Override public void play(Day day) { market(day); }
+
+    static void market(Day day) {
         Venues.Calls you = day.call(Venues.Calls.class, day.create("Router"));
         Day.Goal best = day.goal("Every share goes to the best real price");
         Day.Goal safe = day.goal("Never too many shares, never past the limit");
@@ -148,7 +146,6 @@ public final class BestPrice extends Level {
             send(day, you, side, 10 * day.random.nextInt(1, 140), (int) mid + (side == Side.BUY ? away : -away),
                 Venues.books(day.random, (int) mid, FEES, true), saved, best, safe);
         }
-        if (day.seed == 1 && day.ok()) rush(day);
     }
 
     /** saved[0] is in cents. */

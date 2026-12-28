@@ -9,7 +9,7 @@ import exchange.core.Level;
 import java.util.*;
 
 public final class ExpiryDay extends Level {
-    @Override public String id() { return "v1-3"; }
+    @Override public String id() { return "v1-4"; }
     @Override public String title() { return "Expiry day"; }
     @Override public String problem() { return "On Friday evening some options turn into thousands of shares and the rest into nothing, and the book still shows options."; }
     @Override public List<String> skills() { return List.of("changing a map while reading it", "extending your own class", "signed amounts"); }
@@ -124,6 +124,8 @@ public final class ExpiryDay extends Level {
             .append("\nThe long call buys. The put at 100.00 and the call\nat 103.00 are worth 0. The short put at 105.00 buys.\n");
         return s.append("\nshares(\"ACME\")\n=> ").append(p.shares("ACME")).append("\n\ncash()\n=> ").append(p.cash()).append("\n\nrealized()\n=> ").append(cents(p.realized())).append("\n\nprofit()\n=> ").append(p.profit()).append("\nWe paid for the shares, but we still own them.\n```").toString();
     }
+
+    @Override public List<exchange.core.Cases.Case> cases() { return BookTests.expiring(); }
 
     @Override public void play(Day day) {
         Expiring you = day.call(Expiring.class, day.create("OptionBook"));

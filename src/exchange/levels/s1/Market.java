@@ -4,6 +4,7 @@ import desk.Order;
 import desk.PriceLevel;
 import desk.Side;
 import desk.Trade;
+import exchange.core.Cases;
 import exchange.core.Day;
 import exchange.core.Day.Tone;
 import java.util.ArrayList;
@@ -119,6 +120,9 @@ final class Market {
             };
         }
 
+        /** The method this step calls. */
+        String method() { return text().substring(0, text().indexOf('(')); }
+
         Object on(Calls x) {
             return switch (kind) {
                 case SUBMIT -> x.submit(order);
@@ -130,6 +134,16 @@ final class Market {
                 case DEPTH -> x.depth(side, n);
             };
         }
+    }
+
+    /** One small test: these calls on a new exchange, each compared with Reference. */
+    static Cases.Case test(String method, String name, Step... steps) {
+        return new Cases.Case(method, name, log -> {
+            Day day = Day.forTests();
+            Calls you = day.call(Calls.class, day.create("Exchange"));
+            Reference ref = new Reference();
+            for (Step s : steps) if (!log.call(s.method(), s.text(), () -> s.on(you), s.on(ref))) return;
+        });
     }
 
     /** The example as text for a brief, with answers from Reference, so the text can't be wrong. */

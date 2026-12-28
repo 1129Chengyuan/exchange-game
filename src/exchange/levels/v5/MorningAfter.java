@@ -110,5 +110,7 @@ public final class MorningAfter extends Level {
             row("sorted(open_orders)", "new ArrayList<>(new TreeSet<>(open.keySet()))"));
     }
 
+    @Override public List<exchange.core.Cases.Case> cases() { return DeskTests.third(); }
+
     @Override public void play(Day day) { DeskDay.play(day, true, true); }
 }

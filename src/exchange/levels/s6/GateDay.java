@@ -113,14 +113,14 @@ final class GateDay {
         button = day.goal("The stop button stops everything");
     }
 
-    static void play(Day day) {
+    static void play(Day day, boolean timed) {
         GateDay g = new GateDay(day);
         day.chart("ACME shares you own", Day.Unit.SHARES, "you own", "most allowed", "most short");
         g.example(day);
         g.limits();
         day.chart("Orders sent in the last second", Day.Unit.NUMBER, "really sent", "limit");
         g.busy();
-        if (day.seed == 1 && day.ok()) speed(day);
+        if (timed && day.seed == 1 && day.ok()) speed(day);
     }
 
     private void example(Day day) {
